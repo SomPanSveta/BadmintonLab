@@ -5,6 +5,19 @@ All notable changes to **BadmintonLab** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-20
+
+### Added
+- **Physics Core v2 — Rigid-Body & Collision Precision Upgrade (`:core-dsp`):**
+  - **Rotating-Frame Transport Integration (`dv_B/dt = a_lin,B - omega_B x v_B`)**: Exact Rodrigues finite rotation at every integration step eliminates centripetal acceleration (`omega^2 * R`) inflation of wrist linear speed during fast forearm rotation.
+  - **Dynamic Swing-Onset Detection**: Automatically locates the true backswing-to-forward reversal (`v_wrist ≈ 0`) in `[-180 ms, -35 ms]` instead of integrating from a fixed `-90 ms` offset, plus jerk-refined contact timestamp localization.
+  - **Zero-Phase (`filtfilt`) Butterworth Acceleration Smoothing (`ZeroPhaseFilter`)**: Forward-backward bilinear low-pass filter (`38 Hz`) suppresses 60–95 Hz loose-strap oscillation before velocity integration with zero phase lag.
+  - **Plane-Adaptive Lever Arm & Elastic Shaft/Wrist Whip**: Updated impact un-cocking angle to biomechanical motion-capture values (`42°` overhead, `50°` drive, `46°` underhand) and added bounded angular-acceleration (`||d(omega)/dt||`) elastic whip transfer.
+  - **Watch-Roll-Invariant Forehand/Backhand Projection**: Projects transverse angular velocity onto transverse gravity so `±30°` watch strap rotation around the forearm preserves exact FH/BH classification scores.
+  - **3D World-Trajectory Elevation Angle & Collision Restitution Model**: Added `arcsin(v_head · g_hat / ||v_head||)` elevation trajectory classification (`SMASH` vs `CLEAR` vs `DROP`) and category- + speed-dependent stringbed trampoline shuttle speed estimation (`computeShuttleSpeedKmh`).
+  - **Time-Varying Parabolic Clipping Arch & Directional Stillness Gate**: `PeakReconstructor.evaluateClippedArch` preserves phase offsets across staggered multi-axis saturation, and `GyroBiasEstimator` rejects 1 G pendulum arm swings via 3-axis directional spread gating.
+  - Added `PhysicsCoreV2Test` JUnit 5 verification suite covering all new mathematical models.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

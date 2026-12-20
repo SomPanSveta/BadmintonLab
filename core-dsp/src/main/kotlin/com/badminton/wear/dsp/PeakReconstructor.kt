@@ -5,7 +5,8 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 /**
- * Zero-allocation peak refinement and rail-clipping reconstruction utilities for 200 Hz IMU data.
+ * Zero-allocation peak refinement and time-varying parabolic rail-clipping reconstruction
+ * utilities for 200 Hz IMU data.
  */
 object PeakReconstructor {
 
@@ -24,11 +25,16 @@ object PeakReconstructor {
 
     /**
      * Detects a flat-top rail-clipped plateau on a single buffered axis within `[startIdx..endIdx]`
-     * and reconstructs the true unclipped signed peak using exact parabolic slope-duration geometry:
+     * and returns the reconstructed signed peak value (or `0f` if unclipped).
      *
-     *   overshoot = 0.25 * avg_boundary_slope * effective_plateau_duration
-     *
-     * Returns `0f` if no genuine flat-top clipping plateau is present.
+     * When [outProfile] (`FloatArray` of size >= 4) is provided, also populates the time-varying
+     * parabolic arch parameters so callers can evaluate `evaluateClippedArch(tsNs, centerTsNs, outProfile)`
+     * at each individual timestamp instead of substituting a flat constant across the plateau:
+     * - `outProfile[0]`: signed reconstructed peak (`0f` if unclipped)
+     * - `outProfile[1]`: `railAbs` (minimum floor on plateau)
+     * - `outProfile[2]`: quadratic curvature `a >= 0` (`rad/s^3`) such that `|y(t)| = |peak| - a * dt^2`
+     * - `outProfile[3]`: plateau half-width in seconds
+     * Returns the plateau center timestamp `centerTsNs` via [outCenterTsNs] (`LongArray` of size >= 1) if given.
      */
     fun reconstructClippedAxisPeak(
         buffer: ImuRingBuffer,
@@ -36,8 +42,16 @@ object PeakReconstructor {
         startIdx: Int,
         endIdx: Int,
         maxRange: Float,
-        maxOvershootFraction: Float = 0.45f
+        maxOvershootFraction: Float = 0.45f,
+        outProfile: FloatArray? = null,
+        outCenterTsNs: LongArray? = null
     ): Float {
+        if (outProfile != null && outProfile.size >= 4) {
+            outProfile[0] = 0f; outProfile[1] = 0f; outProfile[2] = 0f; outProfile[3] = 0f
+        }
+        if (outCenterTsNs != null && outCenterTsNs.isNotEmpty()) {
+            outCenterTsNs[0] = 0L
+        }
         if (maxRange <= 0f || endIdx - startIdx < 3) return 0f
 
         val clipThreshold = maxRange * 0.98f
@@ -79,8 +93,6 @@ object PeakReconstructor {
         val tEnd = buffer.timestampAt(bestEnd)
         val centerTsNs = tStart + (tEnd - tStart) / 2L
 
-        // Exact symmetric quadratic fit y(t) = y_peak - a * (t - t_c)^2 using two unclipped samples
-        // on the entry side and/or two unclipped samples on the exit side (zero rail-truncation bias).
         var peakEstSum = 0f
         var peakEstCount = 0
 
@@ -126,50 +138,84 @@ object PeakReconstructor {
             }
         }
 
-        if (peakEstCount > 0) {
-            val reconAbs = (peakEstSum / peakEstCount.toFloat())
-                .coerceIn(railAbs, railAbs + maxRange * maxOvershootFraction)
-            return sign * reconAbs
-        }
-
-        // Fallback when fewer than 2 unclipped samples exist on either side: slope-duration estimate
-        var entrySlope = 0f
-        if (bestStart > startIdx) {
-            val prevIdx = bestStart - 1
-            val dtIn = (buffer.timestampAt(bestStart) - buffer.timestampAt(prevIdx)) * 1e-9f
-            if (dtIn > 1e-4f && dtIn < 0.05f) {
-                val prevProj = (axisValue(buffer, axis, prevIdx) * sign).coerceAtLeast(0f)
-                entrySlope = (railAbs - prevProj).coerceAtLeast(0f) / dtIn
-            }
-        }
-        var exitSlope = 0f
-        if (bestEnd < endIdx) {
-            val nextIdx = bestEnd + 1
-            val dtOut = (buffer.timestampAt(nextIdx) - buffer.timestampAt(bestEnd)) * 1e-9f
-            if (dtOut > 1e-4f && dtOut < 0.05f) {
-                val nextProj = (axisValue(buffer, axis, nextIdx) * sign).coerceAtLeast(0f)
-                exitSlope = (railAbs - nextProj).coerceAtLeast(0f) / dtOut
-            }
-        }
-
-        val avgSlope = when {
-            entrySlope > 0f && exitSlope > 0f -> 0.5f * (entrySlope + exitSlope)
-            entrySlope > 0f -> entrySlope
-            exitSlope > 0f -> exitSlope
-            else -> return railVal
-        }
-
-        val plateauSpanSec = (buffer.timestampAt(bestEnd) - buffer.timestampAt(bestStart)) * 1e-9f
+        val plateauSpanSec = (tEnd - tStart) * 1e-9f
         val sampleStepSec = if (bestEnd > bestStart) {
             plateauSpanSec / (bestEnd - bestStart).toFloat()
         } else {
             0.005f
         }
-        val effectiveDurationSec = (plateauSpanSec + sampleStepSec).coerceIn(0.004f, 0.080f)
-        val overshoot = (0.25f * avgSlope * effectiveDurationSec)
-            .coerceIn(0f, maxRange * maxOvershootFraction)
+        val halfWidthSec = (0.5f * (plateauSpanSec + sampleStepSec)).coerceIn(0.0025f, 0.045f)
 
-        return sign * (railAbs + overshoot)
+        val reconAbs: Float
+        if (peakEstCount > 0) {
+            reconAbs = (peakEstSum / peakEstCount.toFloat())
+                .coerceIn(railAbs, railAbs + maxRange * maxOvershootFraction)
+        } else {
+            // Fallback slope-duration estimate
+            var entrySlope = 0f
+            if (bestStart > startIdx) {
+                val prevIdx = bestStart - 1
+                val dtIn = (buffer.timestampAt(bestStart) - buffer.timestampAt(prevIdx)) * 1e-9f
+                if (dtIn > 1e-4f && dtIn < 0.05f) {
+                    val prevProj = (axisValue(buffer, axis, prevIdx) * sign).coerceAtLeast(0f)
+                    entrySlope = (railAbs - prevProj).coerceAtLeast(0f) / dtIn
+                }
+            }
+            var exitSlope = 0f
+            if (bestEnd < endIdx) {
+                val nextIdx = bestEnd + 1
+                val dtOut = (buffer.timestampAt(nextIdx) - buffer.timestampAt(bestEnd)) * 1e-9f
+                if (dtOut > 1e-4f && dtOut < 0.05f) {
+                    val nextProj = (axisValue(buffer, axis, nextIdx) * sign).coerceAtLeast(0f)
+                    exitSlope = (railAbs - nextProj).coerceAtLeast(0f) / dtOut
+                }
+            }
+
+            val avgSlope = when {
+                entrySlope > 0f && exitSlope > 0f -> 0.5f * (entrySlope + exitSlope)
+                entrySlope > 0f -> entrySlope
+                exitSlope > 0f -> exitSlope
+                else -> return railVal
+            }
+
+            val effectiveDurationSec = (plateauSpanSec + sampleStepSec).coerceIn(0.004f, 0.080f)
+            val overshoot = (0.25f * avgSlope * effectiveDurationSec)
+                .coerceIn(0f, maxRange * maxOvershootFraction)
+            reconAbs = railAbs + overshoot
+        }
+
+        val signedPeak = sign * reconAbs
+        if (outProfile != null && outProfile.size >= 4) {
+            val curvatureA = ((reconAbs - railAbs) / (halfWidthSec * halfWidthSec)).coerceAtLeast(0f)
+            outProfile[0] = signedPeak
+            outProfile[1] = railAbs
+            outProfile[2] = curvatureA
+            outProfile[3] = halfWidthSec
+        }
+        if (outCenterTsNs != null && outCenterTsNs.isNotEmpty()) {
+            outCenterTsNs[0] = centerTsNs
+        }
+        return signedPeak
+    }
+
+    /**
+     * Evaluates the reconstructed parabolic arch at [tsNs] so staggered multi-axis clipping
+     * peaks preserve their exact phase offset instead of forming artificial simultaneous plateaus.
+     */
+    fun evaluateClippedArch(
+        tsNs: Long,
+        centerTsNs: Long,
+        profile: FloatArray
+    ): Float {
+        val signedPeak = profile[0]
+        if (signedPeak == 0f) return 0f
+        val sign = if (signedPeak >= 0f) 1f else -1f
+        val peakAbs = abs(signedPeak)
+        val railAbs = profile[1]
+        val curvatureA = profile[2]
+        val dtSec = (tsNs - centerTsNs) * 1e-9f
+        val mag = (peakAbs - curvatureA * dtSec * dtSec).coerceIn(railAbs, peakAbs)
+        return sign * mag
     }
 
     private fun axisValue(buffer: ImuRingBuffer, axis: Int, idx: Int): Float = when (axis) {
