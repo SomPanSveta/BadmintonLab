@@ -1,0 +1,1 @@
+-keep class com.badminton.wear.mobile.data.db.** { *; }

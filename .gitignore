@@ -1,0 +1,27 @@
+# Gradle & Build outputs
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local machine configuration
+local.properties
+
+# IDE & Kotlin caches
+.idea/
+*.iml
+.kotlin/
+.cxx/
+captures/
+.navigation/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Generated APKs / Keystores
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore

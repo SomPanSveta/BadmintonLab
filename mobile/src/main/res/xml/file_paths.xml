@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="imu_exports" path="imu_exports/" />
+    <external-files-path name="ext_imu_exports" path="imu_exports/" />
+    <cache-path name="shared_csv" path="shared_csv/" />
+</paths>
