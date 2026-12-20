@@ -22,3 +22,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `PhoneDataLayerListenerService` (`WearableListenerService`) automatically receiving synced sessions, individual shot telemetry, and raw IMU CSV files from Wear OS.
   - Local Room database (`MobileBadmintonDatabase`) and `WatchSyncManager` for manual sync and watch connection status.
   - Dashboard with career stats, match history, demo match generator, match detail view with interactive Canvas swing speed timeline chart, FH/BH & plane breakdowns, fatigue indicator, filterable per-shot telemetry list, and CSV sharing via `FileProvider`.
+- **CI/CD & GitHub Releases (`.github/workflows/release-apk.yml`):**
+  - Automated tag-triggered (`v*`) build, JUnit 5 DSP test verification, unified phone + Wear OS APK/AAB signing, and GitHub Release publishing with changelog extraction.
