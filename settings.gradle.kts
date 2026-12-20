@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BadmintonWear"
+rootProject.name = "BadmintonLab"
 include(":core-dsp")
 include(":app")
 include(":mobile")

@@ -18,7 +18,7 @@
     <application
         android:name=".BadmintonApp"
         android:allowBackup="true"
-        android:label="Badminton Tracker"
+        android:label="BadmintonLab"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 

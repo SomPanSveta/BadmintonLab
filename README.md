@@ -1,4 +1,4 @@
-# Badminton Wear OS Tracker (MVP)
+# BadmintonLab (Wear OS + Android Companion)
 
 Native Wear OS application in **Kotlin** and **Jetpack Compose for Wear OS**, engineered for the **Google Pixel Watch 3 (45 mm / Snapdragon W5 Gen 1 + Cortex-M33)** and Wear OS 5+ (`minSdk 30`, `targetSdk 35`).
 
