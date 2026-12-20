@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.badminton.wear.dsp.RallyAnalyzer
 import com.badminton.wear.mobile.data.db.MobileSessionDao
 import com.badminton.wear.mobile.data.db.MobileSessionEntity
 import com.badminton.wear.mobile.data.db.MobileShotEntity
@@ -153,7 +154,7 @@ fun SessionDetailScreen(
         ) {
             // 1. Key Metrics Overview Card
             item {
-                KeyMetricsCard(session = currentSession)
+                KeyMetricsCard(session = currentSession, shots = shots)
             }
 
             // 2. Forehand / Backhand Split & Plane Breakdown
@@ -164,6 +165,13 @@ fun SessionDetailScreen(
             // 3. Fatigue Indicator (1st half vs 2nd half)
             item {
                 FatigueCard(shots = shots)
+            }
+
+            // 3b. Rally Segmentation, Rest / Water Breaks & Tempo Analytics
+            if (shots.isNotEmpty()) {
+                item {
+                    RallyAnalyticsCard(session = currentSession, shots = shots)
+                }
             }
 
             // 4. Swing Speed Timeline Chart
@@ -250,7 +258,13 @@ fun SessionDetailScreen(
 }
 
 @Composable
-private fun KeyMetricsCard(session: MobileSessionEntity) {
+private fun KeyMetricsCard(
+    session: MobileSessionEntity,
+    shots: List<MobileShotEntity>
+) {
+    val maxShuttleKmh = shots.maxOfOrNull { it.estimatedShuttleSpeedKmh }
+        ?: (session.maxSwingSpeedKmh * 1.65f)
+
     SectionCard(title = "PREHĽAD ZÁPASU") {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -276,7 +290,7 @@ private fun KeyMetricsCard(session: MobileSessionEntity) {
                 fontSize = 12.sp
             )
             Text(
-                text = String.format(Locale.US, "Odhad max košíka: %.0f km/h", session.maxSwingSpeedKmh * 1.65f),
+                text = String.format(Locale.US, "Odhad max košíka: %.0f km/h", maxShuttleKmh),
                 color = MobileColors.TextSecondary,
                 fontSize = 12.sp
             )
@@ -395,14 +409,95 @@ private fun FatigueCard(shots: List<MobileShotEntity>) {
 }
 
 @Composable
+private fun RallyAnalyticsCard(
+    session: MobileSessionEntity,
+    shots: List<MobileShotEntity>
+) {
+    val summary = remember(shots, session.durationSeconds) {
+        RallyAnalyzer.analyze(
+            elapsedShotTimestampsMs = shots.map { it.elapsedSessionMs },
+            totalSessionDurationMs = session.durationSeconds * 1000L
+        )
+    }
+    val effectiveBreakCount = maxOf(session.breakCount, summary.breakCount)
+    val effectiveBreakSec = maxOf(session.totalBreakSeconds, summary.totalBreakSeconds.toLong())
+    val effectivePlaySec = if (session.activePlaySeconds > 0L) {
+        session.activePlaySeconds
+    } else {
+        (session.durationSeconds - effectiveBreakSec).coerceAtLeast(0L)
+    }
+
+    val smashCount = shots.count { it.shotCategory == "SMASH" }
+    val clearCount = shots.count { it.shotCategory == "CLEAR" }
+    val dropCount = shots.count { it.shotCategory == "DROP" }
+    val netCount = shots.count { it.shotCategory == "NET" }
+
+    SectionCard(title = "VÝMENY, PRESTÁVKY (VODA) & TYPY ÚDEROV") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricBox("Výmeny", "${summary.totalRallies}", MobileColors.NeonLime)
+            MetricBox("Priem. úderov", String.format(Locale.US, "%.1f", summary.avgShotsPerRally), MobileColors.TextPrimary)
+            MetricBox("Najdlhšia", "${summary.longestRallyShots}", MobileColors.ElectricCyan)
+            MetricBox("Tempo", String.format(Locale.US, "%.0f/m", summary.rallyTempoShotsPerMin), MobileColors.WarmAmber)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Čistá hra: ${formatDuration(effectivePlaySec)}",
+                color = MobileColors.NeonLime,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = if (effectiveBreakCount > 0) {
+                    "Prestávky: ${effectiveBreakCount}× (${formatDuration(effectiveBreakSec)})"
+                } else {
+                    "Bez prestávok"
+                },
+                color = if (effectiveBreakCount > 0) MobileColors.WarmAmber else MobileColors.TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (summary.breaks.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            summary.breaks.forEachIndexed { idx, brk ->
+                Text(
+                    text = "• Prestávka #${idx + 1}: v ${formatDuration(brk.startElapsedMs / 1000L)} (${formatDuration(brk.durationMs / 1000L)})",
+                    color = MobileColors.TextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Smash: $smashCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
+            Text("Clear: $clearCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
+            Text("Drop: $dropCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
+            Text("Net: $netCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
 private fun ShotTelemetryRow(shot: MobileShotEntity) {
     val isFh = shot.shotType == "FOREHAND"
     val badgeColor = if (isFh) MobileColors.NeonLime else MobileColors.ElectricCyan
     val sideText = if (isFh) "FH" else "BH"
-    val planeText = when (shot.shotHeight) {
-        "OVERHEAD" -> "OVERHEAD"
-        "UNDERHAND" -> "LOW"
-        else -> "DRIVE"
+    val categoryText = shot.shotCategory.ifBlank {
+        when (shot.shotHeight) {
+            "OVERHEAD" -> "OVERHEAD"
+            "UNDERHAND" -> "LOW"
+            else -> "DRIVE"
+        }
     }
 
     Card(
@@ -425,11 +520,29 @@ private fun ShotTelemetryRow(shot: MobileShotEntity) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "$sideText $planeText",
+                        text = "$sideText $categoryText",
                         color = badgeColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
+                    if (shot.wasSensorClipped) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "RECON",
+                            color = MobileColors.WarmAmber,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (shot.measurementQuality < 0.6f) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "STRAP!",
+                            color = MobileColors.HeartRed,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = formatDuration(shot.elapsedSessionMs / 1000L),
@@ -504,21 +617,24 @@ private fun shareShotsCsv(
     val dir = File(context.cacheDir, "shared_csv").apply { if (!exists()) mkdirs() }
     val outFile = File(dir, "badminton_shots_session_${session.id}.csv")
     outFile.bufferedWriter().use { writer ->
-        writer.appendLine("shot_index,elapsed_ms,shot_type,shot_height,swing_speed_kmh,est_shuttle_kmh,wrist_speed_ms,peak_omega_rad_s,peak_accel_g")
+        writer.appendLine("shot_index,elapsed_ms,shot_type,shot_height,shot_category,swing_speed_kmh,est_shuttle_kmh,wrist_speed_ms,peak_omega_rad_s,peak_accel_g,measurement_quality,was_clipped")
         for (s in shots) {
             writer.appendLine(
                 String.format(
                     Locale.US,
-                    "%d,%d,%s,%s,%.2f,%.2f,%.2f,%.2f,%.2f",
+                    "%d,%d,%s,%s,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%b",
                     s.shotIndex,
                     s.elapsedSessionMs,
                     s.shotType,
                     s.shotHeight,
+                    s.shotCategory,
                     s.swingSpeedKmh,
                     s.estimatedShuttleSpeedKmh,
                     s.wristSpeedMs,
                     s.peakAngularVelocityRadPerSec,
-                    s.peakAccelG
+                    s.peakAccelG,
+                    s.measurementQuality,
+                    s.wasSensorClipped
                 )
             )
         }

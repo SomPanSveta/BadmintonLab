@@ -25,6 +25,9 @@ data class MobileSessionEntity(
     val maxSwingSpeedKmh: Float,
     val avgSwingSpeedKmh: Float,
     val avgHeartRateBpm: Int,
+    val breakCount: Int = 0,
+    val totalBreakSeconds: Long = 0L,
+    val activePlaySeconds: Long = 0L,
     val receivedCsvPath: String? = null,
     val syncedAtEpochMs: Long = System.currentTimeMillis()
 )
@@ -50,9 +53,12 @@ data class MobileShotEntity(
     val elapsedSessionMs: Long,
     val shotType: String,
     val shotHeight: String,
+    val shotCategory: String = "DRIVE",
     val swingSpeedKmh: Float,
     val estimatedShuttleSpeedKmh: Float,
     val wristSpeedMs: Float,
     val peakAngularVelocityRadPerSec: Float,
-    val peakAccelG: Float
+    val peakAccelG: Float,
+    val measurementQuality: Float = 1.0f,
+    val wasSensorClipped: Boolean = false
 )

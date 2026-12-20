@@ -30,6 +30,8 @@ import com.badminton.wear.data.preferences.UserSettings
 import com.badminton.wear.dsp.BadmintonShotDetector
 import com.badminton.wear.dsp.CoordinateNormalizer
 import com.badminton.wear.dsp.DetectorConfig
+import com.badminton.wear.dsp.RallyAnalyzer
+import com.badminton.wear.dsp.RestBreakInterval
 import com.badminton.wear.dsp.ShotEventData
 import com.badminton.wear.dsp.ShotType
 import com.badminton.wear.ui.MainActivity
@@ -39,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.sqrt
 
 /**
  * Foreground Health Service that runs the 200 Hz hardware-FIFO-batched IMU pipeline,
@@ -102,7 +105,16 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
     private var hrSum = 0L
     private var hrCount = 0
 
+    // Break / rest tracking (manual pauses + automatic bench/water breaks >= 45s without shots)
+    private val manualBreaks = mutableListOf<RestBreakInterval>()
+    private var manualBreakStartElapsedMs: Long? = null
+    @Volatile
+    private var lastShotElapsedRealtimeMs: Long = 0L
+    private var autoBreakCountedForCurrentIdle: Boolean = false
+
     private var timerJob: Job? = null
+    @Volatile
+    private var lastShotInsertJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -158,9 +170,13 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             speedSumKmh = 0f
             hrSum = 0L
             hrCount = 0
+            manualBreaks.clear()
+            manualBreakStartElapsedMs = null
+            autoBreakCountedForCurrentIdle = false
 
             sessionStartEpochMs = System.currentTimeMillis()
             sessionStartElapsedRealtimeMs = SystemClock.elapsedRealtime()
+            lastShotElapsedRealtimeMs = sessionStartElapsedRealtimeMs
 
             val dao = app.database.sessionDao()
             val sessionId = dao.insertSession(
@@ -177,9 +193,20 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
                 csvLogger.startSession(sessionId)
             }
 
+            val accelMaxRange = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                ?.maximumRange?.takeIf { it > 10f } ?: (16.0f * DetectorConfig.GRAVITY_MS2)
+            val gyroMaxRange = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+                ?.maximumRange?.takeIf { it > 5f } ?: 34.906586f
+
             detector = BadmintonShotDetector(
                 normalizer = CoordinateNormalizer(settings.racketHand, settings.crownOrientation),
-                config = DetectorConfig(sweetSpotRadiusMeters = settings.sweetSpotRadiusMeters),
+                config = DetectorConfig(
+                    sweetSpotRadiusMeters = settings.sweetSpotRadiusMeters,
+                    shuttleType = settings.shuttleType,
+                    stringTensionLbs = settings.stringTensionLbs,
+                    accelMaxRangeMs2 = accelMaxRange,
+                    gyroMaxRangeRadPerSec = gyroMaxRange
+                ),
                 onShotDetected = { shot -> handleDetectedShot(shot) }
             )
 
@@ -198,14 +225,44 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
     private fun pauseSession() {
         if (activeSessionId == null || isPaused) return
         isPaused = true
-        stateHolder.update { it.copy(isPaused = true) }
+        manualBreakStartElapsedMs = (SystemClock.elapsedRealtime() - sessionStartElapsedRealtimeMs).coerceAtLeast(0L)
+        autoBreakCountedForCurrentIdle = false
+        stateHolder.update {
+            it.copy(
+                isPaused = true,
+                isOnBreak = true,
+                currentBreakSeconds = 0L,
+                breakCount = it.breakCount + 1
+            )
+        }
         lifecycleScope.launch { healthController.pause() }
     }
 
     private fun resumeSession() {
         if (activeSessionId == null || !isPaused) return
+        val startMs = manualBreakStartElapsedMs
+        val nowElapsedMs = (SystemClock.elapsedRealtime() - sessionStartElapsedRealtimeMs).coerceAtLeast(0L)
+        if (startMs != null && nowElapsedMs > startMs) {
+            manualBreaks.add(
+                RestBreakInterval(
+                    startElapsedMs = startMs,
+                    endElapsedMs = nowElapsedMs,
+                    durationMs = nowElapsedMs - startMs,
+                    isManual = true
+                )
+            )
+        }
+        manualBreakStartElapsedMs = null
+        lastShotElapsedRealtimeMs = SystemClock.elapsedRealtime()
+        autoBreakCountedForCurrentIdle = false
         isPaused = false
-        stateHolder.update { it.copy(isPaused = false) }
+        stateHolder.update {
+            it.copy(
+                isPaused = false,
+                isOnBreak = false,
+                currentBreakSeconds = 0L
+            )
+        }
         lifecycleScope.launch { healthController.resume() }
     }
 
@@ -214,12 +271,30 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             stopSelf()
             return
         }
-        activeSessionId = null
         timerJob?.cancel()
         unregisterImuSensors()
 
+        // Close any open manual break at stop time
+        val openBreakStart = manualBreakStartElapsedMs
+        if (isPaused && openBreakStart != null) {
+            val stopElapsedMs = (SystemClock.elapsedRealtime() - sessionStartElapsedRealtimeMs).coerceAtLeast(openBreakStart)
+            if (stopElapsedMs > openBreakStart) {
+                manualBreaks.add(
+                    RestBreakInterval(
+                        startElapsedMs = openBreakStart,
+                        endElapsedMs = stopElapsedMs,
+                        durationMs = stopElapsedMs - openBreakStart,
+                        isManual = true
+                    )
+                )
+            }
+            manualBreakStartElapsedMs = null
+        }
+
         lifecycleScope.launch {
             detector?.flush()
+            activeSessionId = null
+            lastShotInsertJob?.join()
             healthController.stop()
             val csvFile = if (isDebugCsvEnabled) csvLogger.stopSession() else null
 
@@ -231,6 +306,15 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             val avgHr = if (hrCount > 0) (hrSum / hrCount).toInt() else 0
 
             val app = application as BadmintonApp
+            val sessionShots = app.database.sessionDao().getShotsForSession(sessionId)
+            val rallySummary = RallyAnalyzer.analyze(
+                elapsedShotTimestampsMs = sessionShots.map { it.elapsedSessionMs },
+                totalSessionDurationMs = elapsedSec * 1000L,
+                manualBreaks = manualBreaks.toList()
+            )
+            val totalBreakSec = rallySummary.totalBreakSeconds.toLong().coerceAtMost(elapsedSec)
+            val activePlaySec = (elapsedSec - totalBreakSec).coerceAtLeast(0L)
+
             val completedSession = WorkoutSessionEntity(
                 id = sessionId,
                 startedAtEpochMs = sessionStartEpochMs,
@@ -245,12 +329,14 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
                 maxSwingSpeedKmh = maxSwingSpeedKmh,
                 avgSwingSpeedKmh = avgSpeed,
                 avgHeartRateBpm = avgHr,
+                breakCount = rallySummary.breakCount,
+                totalBreakSeconds = totalBreakSec,
+                activePlaySeconds = activePlaySec,
                 csvFilePath = csvFile?.absolutePath
             )
             app.database.sessionDao().updateSession(completedSession)
 
             // Automatically sync completed session + all shot events to paired Android phone
-            val sessionShots = app.database.sessionDao().getShotsForSession(sessionId)
             app.dataLayerExporter.syncSessionToPhone(completedSession, sessionShots)
 
             stateHolder.markCompleted(sessionId)
@@ -268,6 +354,7 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
         val sensors = listOf(
             Sensor.TYPE_ACCELEROMETER to "ACC",
             Sensor.TYPE_GYROSCOPE to "GYR",
+            Sensor.TYPE_GAME_ROTATION_VECTOR to "ROT",
             Sensor.TYPE_GRAVITY to "GRV",
             Sensor.TYPE_LINEAR_ACCELERATION to "LIN"
         )
@@ -350,14 +437,27 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             Sensor.TYPE_GYROSCOPE -> {
                 typeTag = "GYR"
                 detectedShot = det.onGyroscope(ts, x, y, z)
+                if (det.isGyroCalibrated && !stateHolder.state.value.isGyroCalibrated) {
+                    stateHolder.update { it.copy(isGyroCalibrated = true) }
+                }
+            }
+            Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                typeTag = "ROT"
+                val qw = if (event.values.size >= 4) {
+                    event.values[3]
+                } else {
+                    val rem = 1f - (x * x + y * y + z * z)
+                    if (rem > 0f) sqrt(rem) else 0f
+                }
+                detectedShot = det.onRotationVector(ts, x, y, z, qw)
             }
             Sensor.TYPE_GRAVITY -> {
                 typeTag = "GRV"
-                det.onGravity(ts, x, y, z)
+                detectedShot = det.onGravity(ts, x, y, z)
             }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
                 typeTag = "LIN"
-                det.onLinearAcceleration(ts, x, y, z)
+                detectedShot = det.onLinearAcceleration(ts, x, y, z)
             }
             else -> return
         }
@@ -370,7 +470,7 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
                 y = y,
                 z = z,
                 shotEventId = detectedShot?.shotIndex ?: -1,
-                predictedLabel = detectedShot?.shortLabel() ?: ""
+                predictedLabel = detectedShot?.detailedLabel() ?: ""
             )
         }
     }
@@ -392,19 +492,24 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             triggerNewRecordHaptic()
         }
 
+        lastShotElapsedRealtimeMs = SystemClock.elapsedRealtime()
+        autoBreakCountedForCurrentIdle = false
+
         stateHolder.update {
             it.copy(
                 totalShots = totalShots,
                 forehandCount = forehandCount,
                 backhandCount = backhandCount,
                 maxSwingSpeedKmh = maxSwingSpeedKmh,
-                lastShot = shot
+                lastShot = shot,
+                isOnBreak = false,
+                currentBreakSeconds = 0L
             )
         }
 
         val elapsedMs = SystemClock.elapsedRealtime() - sessionStartElapsedRealtimeMs
         val app = application as BadmintonApp
-        lifecycleScope.launch(Dispatchers.IO) {
+        lastShotInsertJob = lifecycleScope.launch(Dispatchers.IO) {
             app.database.sessionDao().insertShot(
                 ShotEventEntity(
                     sessionId = sessionId,
@@ -413,11 +518,14 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
                     elapsedSessionMs = elapsedMs,
                     shotType = shot.shotType.name,
                     shotHeight = shot.shotHeight.name,
+                    shotCategory = shot.shotCategory.name,
                     swingSpeedKmh = shot.swingSpeedKmh,
                     estimatedShuttleSpeedKmh = shot.estimatedShuttleSpeedKmh,
                     wristSpeedMs = shot.wristSpeedMs,
                     peakAngularVelocityRadPerSec = shot.peakAngularVelocityRadPerSec,
-                    peakAccelG = shot.peakAccelG
+                    peakAccelG = shot.peakAccelG,
+                    measurementQuality = shot.measurementQuality,
+                    wasSensorClipped = shot.wasSensorClipped
                 )
             )
         }
@@ -442,11 +550,49 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
 
     private fun startElapsedTimer() {
         timerJob?.cancel()
+        val autoBreakThresholdSec = RallyAnalyzer.DEFAULT_REST_BREAK_THRESHOLD_MS / 1000L
         timerJob = lifecycleScope.launch {
             while (isActive) {
                 delay(1000L)
-                if (!isPaused) {
-                    stateHolder.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1L) }
+                if (isPaused) {
+                    stateHolder.update {
+                        it.copy(
+                            elapsedSeconds = it.elapsedSeconds + 1L,
+                            isOnBreak = true,
+                            currentBreakSeconds = it.currentBreakSeconds + 1L,
+                            totalBreakSeconds = it.totalBreakSeconds + 1L
+                        )
+                    }
+                } else {
+                    val idleSec = if (totalShots > 0) {
+                        ((SystemClock.elapsedRealtime() - lastShotElapsedRealtimeMs) / 1000L).coerceAtLeast(0L)
+                    } else {
+                        0L
+                    }
+                    val autoBreakActive = idleSec >= autoBreakThresholdSec
+                    stateHolder.update { st ->
+                        if (autoBreakActive) {
+                            val addInitialThreshold = if (!autoBreakCountedForCurrentIdle) {
+                                autoBreakCountedForCurrentIdle = true
+                                true
+                            } else {
+                                false
+                            }
+                            st.copy(
+                                elapsedSeconds = st.elapsedSeconds + 1L,
+                                isOnBreak = true,
+                                currentBreakSeconds = idleSec,
+                                breakCount = if (addInitialThreshold) st.breakCount + 1 else st.breakCount,
+                                totalBreakSeconds = st.totalBreakSeconds + if (addInitialThreshold) autoBreakThresholdSec else 1L
+                            )
+                        } else {
+                            st.copy(
+                                elapsedSeconds = st.elapsedSeconds + 1L,
+                                isOnBreak = false,
+                                currentBreakSeconds = 0L
+                            )
+                        }
+                    }
                 }
             }
         }

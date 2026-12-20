@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Button
@@ -108,7 +109,32 @@ fun ActiveWorkoutScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val lastShot = state.lastShot
-                if (lastShot != null) {
+                if (state.isOnBreak) {
+                    Text(
+                        text = if (state.isPaused) "PRESTÁVKA (PAUZA)" else "PRESTÁVKA / VODA",
+                        color = if (isAmbient) BadmintonColors.AmbientText else BadmintonColors.WarmAmber,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp
+                    )
+                    Text(
+                        text = formatElapsedTime(state.currentBreakSeconds),
+                        color = primaryText,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    if (!isAmbient) {
+                        val playSec = (state.elapsedSeconds - state.totalBreakSeconds).coerceAtLeast(0L)
+                        Text(
+                            text = "Hra ${formatElapsedTime(playSec)} • Prestávky ${state.breakCount}×",
+                            color = BadmintonColors.TextSecondary,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else if (lastShot != null) {
                     val shotColor = if (isAmbient) {
                         BadmintonColors.AmbientText
                     } else if (lastShot.shotType == ShotType.FOREHAND) {
@@ -117,7 +143,7 @@ fun ActiveWorkoutScreen(
                         BadmintonColors.ElectricCyan
                     }
                     Text(
-                        text = lastShot.shortLabel(),
+                        text = lastShot.detailedLabel(),
                         color = shotColor,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -130,19 +156,32 @@ fun ActiveWorkoutScreen(
                         fontWeight = FontWeight.Black
                     )
                     if (!isAmbient) {
+                        val badgeSuffix = when {
+                            lastShot.measurementQuality < 0.6f -> " • STRAP!"
+                            lastShot.wasSensorClipped -> " • RECON"
+                            else -> ""
+                        }
                         Text(
                             text = String.format(
                                 Locale.US,
-                                "est. shuttle %.0f km/h",
-                                lastShot.estimatedShuttleSpeedKmh
+                                "est. shuttle %.0f km/h%s",
+                                lastShot.estimatedShuttleSpeedKmh,
+                                badgeSuffix
                             ),
-                            color = BadmintonColors.TextSecondary,
-                            fontSize = 10.sp
+                            color = if (lastShot.measurementQuality < 0.6f) BadmintonColors.WarmAmber else BadmintonColors.TextSecondary,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
                     }
                 } else {
                     Text(
-                        text = if (state.isPaused) "PAUSED" else "READY",
+                        text = when {
+                            state.isPaused -> "PAUSED"
+                            state.isGyroCalibrated -> "READY • CAL"
+                            else -> "READY"
+                        },
                         color = accentColor,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold

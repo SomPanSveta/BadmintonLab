@@ -136,6 +136,15 @@ fun SessionSummaryScreen(
                             color = BadmintonColors.TextSecondary,
                             fontSize = 11.sp
                         )
+                        if (currentSession.breakCount > 0) {
+                            val playSec = currentSession.activePlaySeconds.takeIf { it > 0L }
+                                ?: (currentSession.durationSeconds - currentSession.totalBreakSeconds).coerceAtLeast(0L)
+                            Text(
+                                text = "Hra ${formatElapsedTime(playSec)} • Prestávky ${currentSession.breakCount}× (${formatElapsedTime(currentSession.totalBreakSeconds)})",
+                                color = BadmintonColors.WarmAmber,
+                                fontSize = 10.sp
+                            )
+                        }
                     }
                 }
 

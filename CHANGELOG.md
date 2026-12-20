@@ -5,6 +5,33 @@ All notable changes to **BadmintonLab** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-20
+
+### Added
+- **Rest & Water Break Tracking (`:core-dsp`, `:app`, `:mobile`):**
+  - Extended `RallyAnalyzer` to distinguish active rallies, short between-point pauses, and rest/water breaks (`≥ 45 s` inactivity or manual pauses), merging overlapping breaks without double-counting.
+  - Added live auto-break & manual pause break tracking in `BadmintonTrackingService` and `ActiveWorkoutScreen`, Room `MIGRATION_2_3` for `breakCount`, `totalBreakSeconds`, and `activePlaySeconds`, Data Layer sync, and break breakdown display in Wear OS summary and Mobile detail screens.
+  - Added JUnit 5 false-positive rejection test for drinking water from a bottle and placing it on the bench.
+- **Iteration 1 — Online Gyroscope Zero-Bias Calibration & Strap-Quality Monitor (`:core-dsp`):**
+  - Added zero-allocation `GyroBiasEstimator` detecting stationary wrist intervals (`||a|| ≈ g`, low angular rate) to continuously remove MEMS gyroscope drift without corrupting bias during active swings.
+  - Added post-impact high-frequency ringing analysis computing `measurementQuality` (`[0.0, 1.0]`) to flag loose watch strap bounce.
+- **Iteration 2 — True 3D Vector Kinematics & Quaternion Orientation (`:core-dsp`, `:app`):**
+  - Replaced scalar `v_wrist + ω·r` with time-synchronized 3D vector kinematics `v_head(t) = ||v_wrist(t) + (ω(t) × r)||` using an anatomical wrist-cocked lever arm `r` in the canonical wrist frame (preserving exact left/right-hand mirror invariance).
+  - Added `onRotationVector` (`Sensor.TYPE_GAME_ROTATION_VECTOR`) and a timestamped gravity ring buffer for lag-free per-sample gravity removal and exact impact-time plane classification.
+- **Iteration 3 — Hardware Rail-Clipping Compensation & Sub-Sample Peak Reconstruction (`:core-dsp`, `:app`):**
+  - Added `PeakReconstructor` with flat-top saturation plateau detection and blended quadratic/Gaussian curvature reconstruction for rail-clipped smash peaks, plus 3-point parabolic sub-sample interpolation for unclipped 200 Hz peaks.
+  - Auto-populates `accelMaxRangeMs2` and `gyroMaxRangeRadPerSec` from hardware `Sensor.maximumRange` in `BadmintonTrackingService` and flags reconstructed shots via `wasSensorClipped`.
+- **Iteration 4 — Jerk-Based Soft/Net Shot Detection, Granular Stroke Classification & Rally Analytics (`:core-dsp`):**
+  - Added secondary 3D jerk (`||da/dt|| >= 1400 m/s³`) trigger path with automatic soft-to-power promotion to detect delicate drops and net shots below 5 G while preserving walking/clapping/pickup rejection.
+  - Added `ShotCategory` (`SMASH`, `CLEAR`, `DROP`, `DRIVE`, `LIFT`, `NET`) classification and physics-adjusted shuttle speed model (`ShuttleType`: `FEATHER`/`NYLON` + `stringTensionLbs`).
+  - Added `RallyAnalyzer` for rally segmentation, average/longest rally length, active play time, and rally tempo (shots/min).
+- **Iteration 5 — End-to-End Wear OS & Phone Companion Integration (`:app`, `:mobile`):**
+  - Upgraded Room databases (`BadmintonDatabase` & `MobileBadmintonDatabase`) from v1 to v2 with non-destructive `MIGRATION_1_2` for `shotCategory`, `measurementQuality`, and `wasSensorClipped`.
+  - Added Shuttle Type and String Tension calibration controls on Wear OS, live `detailedLabel()` + calibration/strap/clipping badges on `ActiveWorkoutScreen`, and Rally Analytics + category telemetry + updated CSV export in `SessionDetailScreen`.
+
+### Fixed
+- Expanded `BadmintonShotDetector` ring buffers and scratch arrays from 64 samples (320 ms) to 256 samples (1.28 s at 200 Hz, zero-allocation), replaced the single pending-impact slot with a 64-slot zero-allocation FIFO candidate queue, and synchronized active orientation/linear-acceleration streams with a 900 ms FIFO catch-up timeout so full 750 ms Wear OS hardware FIFO batches never evict samples, drop shots after early bumps or rapid rallies, or classify against stale gravity regardless of sensor delivery order.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

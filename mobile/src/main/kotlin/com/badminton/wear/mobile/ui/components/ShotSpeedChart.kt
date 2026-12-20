@@ -128,7 +128,21 @@ fun ShotSpeedChart(
                 style = Stroke(width = 3f)
             )
 
-            // Individual shot dots color-coded by Forehand / Backhand
+            // Individual shot dots color-coded by Forehand / Backhand + vertical water-break markers (>= 45s gap)
+            for (idx in 1 until shots.size) {
+                val gapMs = shots[idx].elapsedSessionMs - shots[idx - 1].elapsedSessionMs
+                if (gapMs >= 45_000L) {
+                    val breakX = (points[idx - 1].x + points[idx].x) * 0.5f
+                    drawLine(
+                        color = MobileColors.WarmAmber.copy(alpha = 0.7f),
+                        start = Offset(breakX, padY),
+                        end = Offset(breakX, size.height - padY),
+                        strokeWidth = 3f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                    )
+                }
+            }
+
             points.forEachIndexed { idx, pt ->
                 val isForehand = shots[idx].shotType == "FOREHAND"
                 drawCircle(

@@ -22,7 +22,10 @@ object SessionPayloadParser {
             backhandCount = root.optInt("backhandCount", 0),
             maxSwingSpeedKmh = root.optDouble("maxSwingSpeedKmh", 0.0).toFloat(),
             avgSwingSpeedKmh = root.optDouble("avgSwingSpeedKmh", 0.0).toFloat(),
-            avgHeartRateBpm = root.optInt("avgHeartRateBpm", 0)
+            avgHeartRateBpm = root.optInt("avgHeartRateBpm", 0),
+            breakCount = root.optInt("breakCount", 0),
+            totalBreakSeconds = root.optLong("totalBreakSeconds", 0L),
+            activePlaySeconds = root.optLong("activePlaySeconds", 0L)
         )
 
         val shotsArray = root.optJSONArray("shots")
@@ -30,6 +33,12 @@ object SessionPayloadParser {
         if (shotsArray != null) {
             for (i in 0 until shotsArray.length()) {
                 val obj = shotsArray.getJSONObject(i)
+                val shotHeight = obj.optString("shotHeight", "DRIVE")
+                val fallbackCategory = when (shotHeight) {
+                    "OVERHEAD" -> "SMASH"
+                    "UNDERHAND" -> "LIFT"
+                    else -> "DRIVE"
+                }
                 shots.add(
                     MobileShotEntity(
                         sessionId = 0L,
@@ -37,12 +46,15 @@ object SessionPayloadParser {
                         timestampNs = obj.optLong("timestampNs", 0L),
                         elapsedSessionMs = obj.optLong("elapsedSessionMs", 0L),
                         shotType = obj.optString("shotType", "FOREHAND"),
-                        shotHeight = obj.optString("shotHeight", "DRIVE"),
+                        shotHeight = shotHeight,
+                        shotCategory = obj.optString("shotCategory", "").ifBlank { fallbackCategory },
                         swingSpeedKmh = obj.optDouble("swingSpeedKmh", 0.0).toFloat(),
                         estimatedShuttleSpeedKmh = obj.optDouble("estimatedShuttleSpeedKmh", 0.0).toFloat(),
                         wristSpeedMs = obj.optDouble("wristSpeedMs", 0.0).toFloat(),
                         peakAngularVelocityRadPerSec = obj.optDouble("peakAngularVelocityRadPerSec", 0.0).toFloat(),
-                        peakAccelG = obj.optDouble("peakAccelG", 0.0).toFloat()
+                        peakAccelG = obj.optDouble("peakAccelG", 0.0).toFloat(),
+                        measurementQuality = obj.optDouble("measurementQuality", 1.0).toFloat(),
+                        wasSensorClipped = obj.optBoolean("wasSensorClipped", false)
                     )
                 )
             }
@@ -79,18 +91,40 @@ object SessionPayloadParser {
             val omega = ((speedKmh / 3.6f) * 0.72f) / 0.58f
             val wristMs = (speedKmh / 3.6f) * 0.28f
 
+            val category = when {
+                height == "OVERHEAD" && speedKmh >= 122f -> "SMASH"
+                height == "OVERHEAD" && speedKmh >= 85f -> "CLEAR"
+                height == "OVERHEAD" -> "DROP"
+                height == "UNDERHAND" && idx % 10 == 0 -> "NET"
+                height == "UNDERHAND" -> "LIFT"
+                else -> "DRIVE"
+            }
+
+            // Cluster demo shots into realistic rallies with 2 bench/water breaks (between sets)
+            val rallyIndex = (idx - 1) / 6
+            val shotInRally = (idx - 1) % 6
+            val waterBreakOffsetMs = when {
+                rallyIndex >= 6 -> 255_000L // 2 water breaks (120s + 135s)
+                rallyIndex >= 3 -> 120_000L // 1st water break (120s)
+                else -> 0L
+            }
+            val demoElapsedMs = rallyIndex * 22_000L + shotInRally * 1_800L + waterBreakOffsetMs
+
             MobileShotEntity(
                 sessionId = 0L,
                 shotIndex = idx,
-                timestampNs = idx * 50_000_000_000L,
-                elapsedSessionMs = (progress * durationSec * 1000L).toLong(),
+                timestampNs = demoElapsedMs * 1_000_000L,
+                elapsedSessionMs = demoElapsedMs,
                 shotType = if (isForehand) "FOREHAND" else "BACKHAND",
                 shotHeight = height,
+                shotCategory = category,
                 swingSpeedKmh = speedKmh,
                 estimatedShuttleSpeedKmh = speedKmh * 1.65f,
                 wristSpeedMs = wristMs,
                 peakAngularVelocityRadPerSec = omega,
-                peakAccelG = (7.2f + (speedKmh - 80f) / 14f).coerceIn(5.5f, 15.2f)
+                peakAccelG = (7.2f + (speedKmh - 80f) / 14f).coerceIn(5.5f, 15.2f),
+                measurementQuality = 0.96f,
+                wasSensorClipped = speedKmh >= 150f
             )
         }
 
@@ -112,7 +146,10 @@ object SessionPayloadParser {
             backhandCount = bhCount,
             maxSwingSpeedKmh = maxSpeed,
             avgSwingSpeedKmh = avgSpeed,
-            avgHeartRateBpm = 149
+            avgHeartRateBpm = 149,
+            breakCount = 2,
+            totalBreakSeconds = 255L,
+            activePlaySeconds = durationSec - 255L
         )
         return session to shots
     }

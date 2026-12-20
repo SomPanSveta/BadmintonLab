@@ -18,6 +18,11 @@ data class ActiveWorkoutState(
     val backhandCount: Int = 0,
     val maxSwingSpeedKmh: Float = 0f,
     val lastShot: ShotEventData? = null,
+    val isGyroCalibrated: Boolean = false,
+    val isOnBreak: Boolean = false,
+    val currentBreakSeconds: Long = 0L,
+    val totalBreakSeconds: Long = 0L,
+    val breakCount: Int = 0,
     val isDebugCsvActive: Boolean = false,
     val fifoDiagnosticNote: String = ""
 )

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.badminton.wear.dsp.CoordinateNormalizer
 import com.badminton.wear.dsp.CrownOrientation
 import com.badminton.wear.dsp.RacketHand
+import com.badminton.wear.dsp.ShuttleType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -22,6 +23,8 @@ data class UserSettings(
     val racketHand: RacketHand = RacketHand.RIGHT,
     val crownOrientation: CrownOrientation = CrownOrientation.CROWN_RIGHT,
     val sweetSpotRadiusMeters: Float = 0.58f,
+    val shuttleType: ShuttleType = ShuttleType.FEATHER,
+    val stringTensionLbs: Float = 24.0f,
     val debugCsvEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false
 )
@@ -32,6 +35,8 @@ class UserSettingsRepository(private val context: Context) {
         val RACKET_HAND = stringPreferencesKey("racket_hand")
         val CROWN_ORIENTATION = stringPreferencesKey("crown_orientation")
         val SWEET_SPOT_RADIUS = floatPreferencesKey("sweet_spot_radius_m")
+        val SHUTTLE_TYPE = stringPreferencesKey("shuttle_type")
+        val STRING_TENSION_LBS = floatPreferencesKey("string_tension_lbs")
         val DEBUG_CSV_ENABLED = booleanPreferencesKey("debug_csv_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -45,10 +50,16 @@ class UserSettingsRepository(private val context: Context) {
             runCatching { CrownOrientation.valueOf(it) }.getOrNull()
         } ?: CoordinateNormalizer.recommendedCrownFor(hand)
 
+        val shuttle = prefs[Keys.SHUTTLE_TYPE]?.let {
+            runCatching { ShuttleType.valueOf(it) }.getOrNull()
+        } ?: ShuttleType.FEATHER
+
         UserSettings(
             racketHand = hand,
             crownOrientation = crown,
             sweetSpotRadiusMeters = (prefs[Keys.SWEET_SPOT_RADIUS] ?: 0.58f).coerceIn(0.45f, 0.75f),
+            shuttleType = shuttle,
+            stringTensionLbs = (prefs[Keys.STRING_TENSION_LBS] ?: 24.0f).coerceIn(18f, 32f),
             debugCsvEnabled = prefs[Keys.DEBUG_CSV_ENABLED] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
@@ -72,6 +83,18 @@ class UserSettingsRepository(private val context: Context) {
     suspend fun setSweetSpotRadius(radiusMeters: Float) {
         context.badmintonDataStore.edit { prefs ->
             prefs[Keys.SWEET_SPOT_RADIUS] = radiusMeters.coerceIn(0.45f, 0.75f)
+        }
+    }
+
+    suspend fun setShuttleType(shuttleType: ShuttleType) {
+        context.badmintonDataStore.edit { prefs ->
+            prefs[Keys.SHUTTLE_TYPE] = shuttleType.name
+        }
+    }
+
+    suspend fun setStringTensionLbs(tensionLbs: Float) {
+        context.badmintonDataStore.edit { prefs ->
+            prefs[Keys.STRING_TENSION_LBS] = tensionLbs.coerceIn(18f, 32f)
         }
     }
 

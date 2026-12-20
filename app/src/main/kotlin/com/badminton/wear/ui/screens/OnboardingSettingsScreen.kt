@@ -44,6 +44,7 @@ import com.badminton.wear.data.preferences.UserSettingsRepository
 import com.badminton.wear.dsp.CoordinateNormalizer
 import com.badminton.wear.dsp.CrownOrientation
 import com.badminton.wear.dsp.RacketHand
+import com.badminton.wear.dsp.ShuttleType
 import com.badminton.wear.ui.theme.BadmintonColors
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -256,6 +257,78 @@ fun OnboardingSettingsScreen(
                             colors = ButtonDefaults.secondaryButtonColors()
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Increase radius", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
+            // Shuttle Type selector (FEATHER vs NYLON)
+            item {
+                Chip(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val next = if (settings.shuttleType == ShuttleType.FEATHER) {
+                            ShuttleType.NYLON
+                        } else {
+                            ShuttleType.FEATHER
+                        }
+                        scope.launch { settingsRepository.setShuttleType(next) }
+                    },
+                    label = { Text("Shuttle: ${settings.shuttleType.name}", fontSize = 13.sp) },
+                    secondaryLabel = { Text("Adjusts shuttle speed estimate", fontSize = 10.sp) },
+                    colors = ChipDefaults.secondaryChipColors()
+                )
+            }
+
+            // String Tension Stepper (18..32 lbs)
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .background(BadmintonColors.SurfaceDark, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "String Tension",
+                        color = BadmintonColors.TextSecondary,
+                        fontSize = 10.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    settingsRepository.setStringTensionLbs(settings.stringTensionLbs - 1f)
+                                }
+                            },
+                            modifier = Modifier.size(32.dp),
+                            colors = ButtonDefaults.secondaryButtonColors()
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = "Decrease tension", modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = String.format(Locale.US, "%.0f lbs", settings.stringTensionLbs),
+                            color = BadmintonColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    settingsRepository.setStringTensionLbs(settings.stringTensionLbs + 1f)
+                                }
+                            },
+                            modifier = Modifier.size(32.dp),
+                            colors = ButtonDefaults.secondaryButtonColors()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Increase tension", modifier = Modifier.size(16.dp))
                         }
                     }
                 }

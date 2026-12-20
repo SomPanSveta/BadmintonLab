@@ -21,6 +21,9 @@ data class WorkoutSessionEntity(
     val maxSwingSpeedKmh: Float = 0f,
     val avgSwingSpeedKmh: Float = 0f,
     val avgHeartRateBpm: Int = 0,
+    val breakCount: Int = 0,
+    val totalBreakSeconds: Long = 0L,
+    val activePlaySeconds: Long = 0L,
     val csvFilePath: String? = null
 )
 
@@ -45,9 +48,12 @@ data class ShotEventEntity(
     val elapsedSessionMs: Long,
     val shotType: String,
     val shotHeight: String,
+    val shotCategory: String = "DRIVE",
     val swingSpeedKmh: Float,
     val estimatedShuttleSpeedKmh: Float,
     val wristSpeedMs: Float,
     val peakAngularVelocityRadPerSec: Float,
-    val peakAccelG: Float
+    val peakAccelG: Float,
+    val measurementQuality: Float = 1.0f,
+    val wasSensorClipped: Boolean = false
 )
