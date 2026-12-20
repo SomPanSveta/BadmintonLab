@@ -263,7 +263,8 @@ fun SessionSummaryScreen(
                         onClick = {
                             scope.launch {
                                 syncStatus = "Syncing..."
-                                val ok = exporter.syncSessionToPhone(currentSession, shots)
+                                val hrSamples = sessionDao.getHeartRateSamplesForSession(currentSession.id)
+                                val ok = exporter.syncSessionToPhone(currentSession, shots, hrSamples)
                                 syncStatus = if (ok) "Queued for phone" else "Sync failed"
                             }
                         },

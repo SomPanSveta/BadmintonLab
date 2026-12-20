@@ -1,5 +1,7 @@
 package com.badminton.wear.mobile.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddChart
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
@@ -48,10 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.badminton.wear.mobile.data.backup.BackupManager
 import com.badminton.wear.mobile.data.db.MobileSessionDao
 import com.badminton.wear.mobile.data.db.MobileSessionEntity
 import com.badminton.wear.mobile.sync.SessionPayloadParser
@@ -71,6 +77,7 @@ fun DashboardScreen(
     syncManager: WatchSyncManager,
     onOpenSession: (Long) -> Unit
 ) {
+    val context = LocalContext.current
     val sessions by dao.observeAllSessions().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
 
@@ -78,6 +85,33 @@ fun DashboardScreen(
         mutableStateOf(WatchConnectionStatus(isConnected = false, lastSyncMessage = "Kontrolujem pripojenie..."))
     }
     var isSyncing by remember { mutableStateOf(false) }
+    var backupBanner by remember { mutableStateOf<String?>(null) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { BackupManager.exportBackupToUri(context, dao, uri) }
+                    .onSuccess { count -> backupBanner = "Záloha uložená ($count zápasov)" }
+                    .onFailure { err -> backupBanner = "Chyba zálohy: ${err.message}" }
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { BackupManager.importBackupFromUri(context, dao, uri) }
+                    .onSuccess { res ->
+                        backupBanner = "Obnovených ${res.importedSessions} zápasov (${res.totalShotsRestored} úderov)"
+                    }
+                    .onFailure { err -> backupBanner = "Chyba obnovy: ${err.message}" }
+            }
+        }
+    }
 
     fun triggerSync() {
         if (isSyncing) return
@@ -113,14 +147,33 @@ fun DashboardScreen(
                 actions = {
                     IconButton(onClick = {
                         scope.launch(Dispatchers.IO) {
-                            val (demoSession, demoShots) = SessionPayloadParser.createDemoSession()
-                            dao.upsertSessionWithShots(demoSession, demoShots)
+                            val demo = SessionPayloadParser.createDemoSession()
+                            dao.upsertSessionWithShots(demo.session, demo.shots, demo.heartRateSamples)
                         }
                     }) {
                         Icon(
                             imageVector = Icons.Default.AddChart,
                             contentDescription = "Pridať ukážkový zápas",
                             tint = MobileColors.ElectricCyan
+                        )
+                    }
+                    IconButton(onClick = {
+                        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                        exportBackupLauncher.launch("BadmintonLab_backup_$stamp.json")
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.CloudUpload,
+                            contentDescription = "Zálohovať históriu",
+                            tint = MobileColors.TextPrimary
+                        )
+                    }
+                    IconButton(onClick = {
+                        importBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.CloudDownload,
+                            contentDescription = "Obnoviť zálohu",
+                            tint = MobileColors.WarmAmber
                         )
                     }
                     IconButton(onClick = { triggerSync() }) {
@@ -154,6 +207,24 @@ fun DashboardScreen(
                 )
             }
 
+            if (backupBanner != null) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MobileColors.SurfaceElevated),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = backupBanner ?: "",
+                            color = MobileColors.NeonLime,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
             // Career Aggregate Stats
             if (sessions.isNotEmpty()) {
                 item {
@@ -177,9 +248,12 @@ fun DashboardScreen(
                     EmptySessionsCard(
                         onLoadDemo = {
                             scope.launch(Dispatchers.IO) {
-                                val (demoSession, demoShots) = SessionPayloadParser.createDemoSession()
-                                dao.upsertSessionWithShots(demoSession, demoShots)
+                                val demo = SessionPayloadParser.createDemoSession()
+                                dao.upsertSessionWithShots(demo.session, demo.shots, demo.heartRateSamples)
                             }
+                        },
+                        onRestoreBackup = {
+                            importBackupLauncher.launch(arrayOf("application/json", "*/*"))
                         }
                     )
                 }
@@ -427,7 +501,10 @@ private fun SessionListCard(
 }
 
 @Composable
-private fun EmptySessionsCard(onLoadDemo: () -> Unit) {
+private fun EmptySessionsCard(
+    onLoadDemo: () -> Unit,
+    onRestoreBackup: () -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MobileColors.Surface),
         shape = RoundedCornerShape(16.dp),
@@ -447,19 +524,24 @@ private fun EmptySessionsCard(onLoadDemo: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Po ukončení tréningu na Pixel Watch 3 sa všetky údery, rýchlosti a tep automaticky prenesú sem. Môžeš si tiež načítať ukážkový zápas.",
+                text = "Po ukončení tréningu na Pixel Watch 3 sa všetky údery, rýchlosti, tep a prestávky automaticky prenesú sem.",
                 color = MobileColors.TextSecondary,
                 fontSize = 13.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onLoadDemo,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MobileColors.NeonLime,
-                    contentColor = Color.Black
-                )
-            ) {
-                Text("Načítať ukážkový zápas", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onLoadDemo,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MobileColors.NeonLime,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Text("Ukážkový zápas", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = onRestoreBackup) {
+                    Text("Obnoviť zálohu", color = MobileColors.WarmAmber)
+                }
             }
         }
     }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shuttlecock feathers (lime + cyan geometric V-fan) -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M34,30 L47,64 L54,62 L44,28 Z" />
+    <path
+        android:fillColor="#C6FF00"
+        android:pathData="M54,24 L59,62 L49,62 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M74,30 L61,64 L54,62 L64,28 Z" />
+    <!-- Feather cross-band -->
+    <path
+        android:strokeColor="#F5F7FA"
+        android:strokeWidth="2.5"
+        android:pathData="M42,48 L66,48" />
+    <!-- Shuttlecock cork base -->
+    <path
+        android:fillColor="#F5F7FA"
+        android:pathData="M44,64 L64,64 L62,74 C61,79 58,82 54,82 C50,82 47,79 46,74 Z" />
+    <!-- Neon lime speed arc -->
+    <path
+        android:strokeColor="#C6FF00"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M28,70 C34,82 44,88 54,88 C64,88 74,82 80,70" />
+</vector>

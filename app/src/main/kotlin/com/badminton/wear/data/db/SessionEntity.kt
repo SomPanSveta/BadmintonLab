@@ -21,6 +21,9 @@ data class WorkoutSessionEntity(
     val maxSwingSpeedKmh: Float = 0f,
     val avgSwingSpeedKmh: Float = 0f,
     val avgHeartRateBpm: Int = 0,
+    val maxHeartRateBpm: Int = 0,
+    val hrRecoveryBpm: Int? = null,
+    val caloriesKcal: Int = 0,
     val breakCount: Int = 0,
     val totalBreakSeconds: Long = 0L,
     val activePlaySeconds: Long = 0L,
@@ -56,4 +59,24 @@ data class ShotEventEntity(
     val peakAccelG: Float,
     val measurementQuality: Float = 1.0f,
     val wasSensorClipped: Boolean = false
+)
+
+@Entity(
+    tableName = "heart_rate_samples",
+    foreignKeys = [
+        ForeignKey(
+            entity = WorkoutSessionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["sessionId"])]
+)
+data class HeartRateSampleEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val sessionId: Long,
+    val elapsedSessionMs: Long,
+    val bpm: Int
 )

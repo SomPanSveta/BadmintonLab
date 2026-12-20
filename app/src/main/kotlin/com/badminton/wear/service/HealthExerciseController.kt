@@ -19,6 +19,7 @@ import kotlinx.coroutines.guava.await
 class HealthExerciseController(
     context: Context,
     private val onHeartRateUpdate: (Int) -> Unit,
+    private val onCaloriesUpdate: (Int) -> Unit = {},
     private val onActiveDurationUpdate: (Long) -> Unit
 ) {
     companion object {
@@ -35,6 +36,11 @@ class HealthExerciseController(
             val latestHr = hrSamples.lastOrNull()?.value?.toInt()
             if (latestHr != null && latestHr > 0) {
                 onHeartRateUpdate(latestHr)
+            }
+
+            val totalCalories = latestMetrics.getData(DataType.CALORIES_TOTAL)?.total?.toInt()
+            if (totalCalories != null && totalCalories > 0) {
+                onCaloriesUpdate(totalCalories)
             }
 
             val checkpoint = update.activeDurationCheckpoint
@@ -76,6 +82,9 @@ class HealthExerciseController(
             val dataTypes = buildSet {
                 if (DataType.HEART_RATE_BPM in typeCaps.supportedDataTypes) {
                     add(DataType.HEART_RATE_BPM)
+                }
+                if (DataType.CALORIES_TOTAL in typeCaps.supportedDataTypes) {
+                    add(DataType.CALORIES_TOTAL)
                 }
             }
 

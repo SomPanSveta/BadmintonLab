@@ -5,6 +5,22 @@ All notable changes to **BadmintonLab** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-20
+
+### Added
+- **Heart Rate Curve, HR Recovery & Calories (`:core-dsp`, `:app`, `:mobile`):**
+  - Added `HeartRateAnalyzer` (with JUnit 5 tests) computing avg/max/min BPM and 60-second **HR Recovery** across rest/water breaks.
+  - Added `DataType.CALORIES_TOTAL` and periodic 5-second `HeartRateSampleEntity` recording in `BadmintonTrackingService`, Room `MIGRATION_3_4` on both Wear OS and Mobile databases, and full Data Layer sync.
+  - Added `HeartRateChart` in `SessionDetailScreen` visualizing BPM over time with shaded amber water-break bands, max/avg HR, HR Recovery, and calories.
+- **Long-Term Trends Tab (`:mobile`):**
+  - Added bottom navigation bar (`Zápasy` / `Trendy`) with `ProgressScreen` displaying cumulative net play time, break time, calories, avg HR Recovery, and multi-session trend charts (Max/Avg swing speed, FH %, Avg BPM).
+- **Shareable OLED Match Card (`:mobile`):**
+  - Added `MatchCardGenerator` rendering a `1080x1350` OLED Bento PNG match summary card (speed, shots, FH/BH bar, rallies & breaks, HR/calories, mini speed sparkline) and sharing it via Android Share Sheet.
+- **Full JSON History Backup & Restore (`:mobile`):**
+  - Added `BackupManager` supporting SAF export (`CreateDocument` — Google Drive / local storage) and non-destructive merge restore (`OpenDocument`) for all sessions, shots, and heart rate samples.
+- **Custom Adaptive Launcher Icons (`:app`, `:mobile`):**
+  - Added custom vector adaptive icons (`ic_launcher`, `ic_launcher_round`) for both Wear OS and Android phone apps, eliminating the `MissingApplicationIcon` lint warning.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

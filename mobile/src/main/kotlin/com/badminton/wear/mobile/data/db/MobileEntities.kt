@@ -25,6 +25,9 @@ data class MobileSessionEntity(
     val maxSwingSpeedKmh: Float,
     val avgSwingSpeedKmh: Float,
     val avgHeartRateBpm: Int,
+    val maxHeartRateBpm: Int = 0,
+    val hrRecoveryBpm: Int? = null,
+    val caloriesKcal: Int = 0,
     val breakCount: Int = 0,
     val totalBreakSeconds: Long = 0L,
     val activePlaySeconds: Long = 0L,
@@ -61,4 +64,24 @@ data class MobileShotEntity(
     val peakAccelG: Float,
     val measurementQuality: Float = 1.0f,
     val wasSensorClipped: Boolean = false
+)
+
+@Entity(
+    tableName = "mobile_heart_rate_samples",
+    foreignKeys = [
+        ForeignKey(
+            entity = MobileSessionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["sessionId"])]
+)
+data class MobileHeartRateSampleEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val sessionId: Long,
+    val elapsedSessionMs: Long,
+    val bpm: Int
 )

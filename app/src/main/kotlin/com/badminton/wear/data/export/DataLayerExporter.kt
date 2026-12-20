@@ -3,6 +3,7 @@ package com.badminton.wear.data.export
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.badminton.wear.data.db.HeartRateSampleEntity
 import com.badminton.wear.data.db.ShotEventEntity
 import com.badminton.wear.data.db.WorkoutSessionEntity
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -39,10 +40,11 @@ class DataLayerExporter(private val context: Context) {
      */
     suspend fun syncSessionToPhone(
         session: WorkoutSessionEntity,
-        shots: List<ShotEventEntity>
+        shots: List<ShotEventEntity>,
+        heartRateSamples: List<HeartRateSampleEntity> = emptyList()
     ): Boolean {
         return try {
-            val payloadJson = serializeSessionPayload(session, shots)
+            val payloadJson = serializeSessionPayload(session, shots, heartRateSamples)
             val request = PutDataMapRequest.create("$DATA_PATH_SESSION_PREFIX${session.id}").apply {
                 dataMap.putString(KEY_SESSION_JSON, payloadJson)
                 dataMap.putLong(KEY_SYNCED_AT_MS, System.currentTimeMillis())
@@ -59,7 +61,8 @@ class DataLayerExporter(private val context: Context) {
 
     private fun serializeSessionPayload(
         session: WorkoutSessionEntity,
-        shots: List<ShotEventEntity>
+        shots: List<ShotEventEntity>,
+        heartRateSamples: List<HeartRateSampleEntity>
     ): String {
         val shotsArray = JSONArray()
         for (shot in shots) {
@@ -82,6 +85,16 @@ class DataLayerExporter(private val context: Context) {
             )
         }
 
+        val hrArray = JSONArray()
+        for (sample in heartRateSamples) {
+            hrArray.put(
+                JSONObject().apply {
+                    put("elapsedSessionMs", sample.elapsedSessionMs)
+                    put("bpm", sample.bpm)
+                }
+            )
+        }
+
         return JSONObject().apply {
             put("watchSessionId", session.id)
             put("startedAtEpochMs", session.startedAtEpochMs)
@@ -96,11 +109,17 @@ class DataLayerExporter(private val context: Context) {
             put("maxSwingSpeedKmh", session.maxSwingSpeedKmh.toDouble())
             put("avgSwingSpeedKmh", session.avgSwingSpeedKmh.toDouble())
             put("avgHeartRateBpm", session.avgHeartRateBpm)
+            put("maxHeartRateBpm", session.maxHeartRateBpm)
+            if (session.hrRecoveryBpm != null) {
+                put("hrRecoveryBpm", session.hrRecoveryBpm)
+            }
+            put("caloriesKcal", session.caloriesKcal)
             put("breakCount", session.breakCount)
             put("totalBreakSeconds", session.totalBreakSeconds)
             put("activePlaySeconds", session.activePlaySeconds)
             put("csvFileName", session.csvFilePath?.let { File(it).name } ?: "")
             put("shots", shotsArray)
+            put("heartRateSamples", hrArray)
         }.toString()
     }
 

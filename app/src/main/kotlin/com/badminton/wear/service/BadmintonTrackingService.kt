@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.badminton.wear.BadmintonApp
+import com.badminton.wear.data.db.HeartRateSampleEntity
 import com.badminton.wear.data.db.ShotEventEntity
 import com.badminton.wear.data.db.WorkoutSessionEntity
 import com.badminton.wear.data.logging.RawImuCsvLogger
@@ -30,6 +31,8 @@ import com.badminton.wear.data.preferences.UserSettings
 import com.badminton.wear.dsp.BadmintonShotDetector
 import com.badminton.wear.dsp.CoordinateNormalizer
 import com.badminton.wear.dsp.DetectorConfig
+import com.badminton.wear.dsp.HeartRateAnalyzer
+import com.badminton.wear.dsp.HeartRatePoint
 import com.badminton.wear.dsp.RallyAnalyzer
 import com.badminton.wear.dsp.RestBreakInterval
 import com.badminton.wear.dsp.ShotEventData
@@ -104,6 +107,9 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
     private var speedSumKmh = 0f
     private var hrSum = 0L
     private var hrCount = 0
+    private var maxHrBpm = 0
+    private var totalCaloriesKcal = 0
+    private var lastHrSampleElapsedMs = -10_000L
 
     // Break / rest tracking (manual pauses + automatic bench/water breaks >= 45s without shots)
     private val manualBreaks = mutableListOf<RestBreakInterval>()
@@ -128,7 +134,28 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             onHeartRateUpdate = { bpm ->
                 hrSum += bpm
                 hrCount++
+                if (bpm > maxHrBpm) maxHrBpm = bpm
                 stateHolder.update { it.copy(heartRateBpm = bpm) }
+
+                val sessionId = activeSessionId
+                if (sessionId != null) {
+                    val elapsedMs = (SystemClock.elapsedRealtime() - sessionStartElapsedRealtimeMs).coerceAtLeast(0L)
+                    if (elapsedMs - lastHrSampleElapsedMs >= 5_000L) {
+                        lastHrSampleElapsedMs = elapsedMs
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            app.database.sessionDao().insertHeartRateSample(
+                                HeartRateSampleEntity(
+                                    sessionId = sessionId,
+                                    elapsedSessionMs = elapsedMs,
+                                    bpm = bpm
+                                )
+                            )
+                        }
+                    }
+                }
+            },
+            onCaloriesUpdate = { kcal ->
+                totalCaloriesKcal = kcal
             },
             onActiveDurationUpdate = { activeSec ->
                 stateHolder.update { state ->
@@ -170,6 +197,9 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             speedSumKmh = 0f
             hrSum = 0L
             hrCount = 0
+            maxHrBpm = 0
+            totalCaloriesKcal = 0
+            lastHrSampleElapsedMs = -10_000L
             manualBreaks.clear()
             manualBreakStartElapsedMs = null
             autoBreakCountedForCurrentIdle = false
@@ -307,13 +337,19 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
 
             val app = application as BadmintonApp
             val sessionShots = app.database.sessionDao().getShotsForSession(sessionId)
+            val hrSamples = app.database.sessionDao().getHeartRateSamplesForSession(sessionId)
             val rallySummary = RallyAnalyzer.analyze(
                 elapsedShotTimestampsMs = sessionShots.map { it.elapsedSessionMs },
                 totalSessionDurationMs = elapsedSec * 1000L,
                 manualBreaks = manualBreaks.toList()
             )
+            val hrSummary = HeartRateAnalyzer.analyze(
+                samples = hrSamples.map { HeartRatePoint(it.elapsedSessionMs, it.bpm) },
+                breaks = rallySummary.breaks
+            )
             val totalBreakSec = rallySummary.totalBreakSeconds.toLong().coerceAtMost(elapsedSec)
             val activePlaySec = (elapsedSec - totalBreakSec).coerceAtLeast(0L)
+            val resolvedMaxHr = maxOf(maxHrBpm, hrSummary.maxBpm)
 
             val completedSession = WorkoutSessionEntity(
                 id = sessionId,
@@ -329,6 +365,9 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
                 maxSwingSpeedKmh = maxSwingSpeedKmh,
                 avgSwingSpeedKmh = avgSpeed,
                 avgHeartRateBpm = avgHr,
+                maxHeartRateBpm = resolvedMaxHr,
+                hrRecoveryBpm = hrSummary.hrRecoveryBpm,
+                caloriesKcal = totalCaloriesKcal,
                 breakCount = rallySummary.breakCount,
                 totalBreakSeconds = totalBreakSec,
                 activePlaySeconds = activePlaySec,
@@ -336,8 +375,8 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
             )
             app.database.sessionDao().updateSession(completedSession)
 
-            // Automatically sync completed session + all shot events to paired Android phone
-            app.dataLayerExporter.syncSessionToPhone(completedSession, sessionShots)
+            // Automatically sync completed session + all shot & HR events to paired Android phone
+            app.dataLayerExporter.syncSessionToPhone(completedSession, sessionShots, hrSamples)
 
             stateHolder.markCompleted(sessionId)
             stopForeground(STOP_FOREGROUND_REMOVE)

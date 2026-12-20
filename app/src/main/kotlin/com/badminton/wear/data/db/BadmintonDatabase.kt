@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [WorkoutSessionEntity::class, ShotEventEntity::class],
-    version = 3,
+    entities = [WorkoutSessionEntity::class, ShotEventEntity::class, HeartRateSampleEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class BadmintonDatabase : RoomDatabase() {
@@ -32,6 +32,26 @@ abstract class BadmintonDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN maxHeartRateBpm INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN hrRecoveryBpm INTEGER")
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN caloriesKcal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS heart_rate_samples (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        sessionId INTEGER NOT NULL,
+                        elapsedSessionMs INTEGER NOT NULL,
+                        bpm INTEGER NOT NULL,
+                        FOREIGN KEY(sessionId) REFERENCES workout_sessions(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_heart_rate_samples_sessionId ON heart_rate_samples(sessionId)")
+            }
+        }
+
         @Volatile
         private var instance: BadmintonDatabase? = null
 
@@ -41,7 +61,7 @@ abstract class BadmintonDatabase : RoomDatabase() {
                     context.applicationContext,
                     BadmintonDatabase::class.java,
                     "badminton_wear.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }

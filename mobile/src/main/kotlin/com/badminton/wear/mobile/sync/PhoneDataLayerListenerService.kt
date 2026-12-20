@@ -56,9 +56,17 @@ class PhoneDataLayerListenerService : WearableListenerService() {
         serviceScope.launch {
             for (json in payloads) {
                 runCatching {
-                    val (session, shots) = SessionPayloadParser.parse(json)
-                    val localId = dao.upsertSessionWithShots(session, shots)
-                    Log.i(TAG, "Saved synced watch session #${session.watchSessionId} -> local #$localId (${shots.size} shots)")
+                    val parsed = SessionPayloadParser.parse(json)
+                    val localId = dao.upsertSessionWithShots(
+                        parsed.session,
+                        parsed.shots,
+                        parsed.heartRateSamples
+                    )
+                    Log.i(
+                        TAG,
+                        "Saved synced watch session #${parsed.session.watchSessionId} -> local #$localId " +
+                            "(${parsed.shots.size} shots, ${parsed.heartRateSamples.size} HR samples)"
+                    )
                 }.onFailure {
                     Log.e(TAG, "Failed parsing synced session payload: ${it.message}", it)
                 }

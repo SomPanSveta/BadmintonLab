@@ -18,6 +18,12 @@ interface SessionDao {
     @Insert
     suspend fun insertShot(shot: ShotEventEntity): Long
 
+    @Insert
+    suspend fun insertHeartRateSample(sample: HeartRateSampleEntity): Long
+
+    @Query("SELECT * FROM heart_rate_samples WHERE sessionId = :sessionId ORDER BY elapsedSessionMs ASC")
+    suspend fun getHeartRateSamplesForSession(sessionId: Long): List<HeartRateSampleEntity>
+
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId LIMIT 1")
     suspend fun getSessionById(sessionId: Long): WorkoutSessionEntity?
 

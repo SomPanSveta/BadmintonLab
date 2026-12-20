@@ -3,4 +3,5 @@
     <files-path name="imu_exports" path="imu_exports/" />
     <external-files-path name="ext_imu_exports" path="imu_exports/" />
     <cache-path name="shared_csv" path="shared_csv/" />
+    <cache-path name="shared_cards" path="shared_cards/" />
 </paths>

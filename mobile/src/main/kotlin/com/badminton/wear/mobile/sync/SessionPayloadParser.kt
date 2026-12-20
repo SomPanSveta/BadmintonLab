@@ -1,32 +1,25 @@
 package com.badminton.wear.mobile.sync
 
+import com.badminton.wear.dsp.HeartRateAnalyzer
+import com.badminton.wear.dsp.HeartRatePoint
+import com.badminton.wear.dsp.RallyAnalyzer
+import com.badminton.wear.mobile.data.db.MobileHeartRateSampleEntity
 import com.badminton.wear.mobile.data.db.MobileSessionEntity
 import com.badminton.wear.mobile.data.db.MobileShotEntity
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.sin
 
+data class ParsedSessionPayload(
+    val session: MobileSessionEntity,
+    val shots: List<MobileShotEntity>,
+    val heartRateSamples: List<MobileHeartRateSampleEntity>
+)
+
 object SessionPayloadParser {
 
-    fun parse(jsonString: String): Pair<MobileSessionEntity, List<MobileShotEntity>> {
+    fun parse(jsonString: String): ParsedSessionPayload {
         val root = JSONObject(jsonString)
-        val session = MobileSessionEntity(
-            watchSessionId = root.getLong("watchSessionId"),
-            startedAtEpochMs = root.getLong("startedAtEpochMs"),
-            endedAtEpochMs = root.optLong("endedAtEpochMs", System.currentTimeMillis()),
-            durationSeconds = root.optLong("durationSeconds", 0L),
-            racketHand = root.optString("racketHand", "RIGHT"),
-            crownOrientation = root.optString("crownOrientation", "CROWN_RIGHT"),
-            sweetSpotRadiusMeters = root.optDouble("sweetSpotRadiusMeters", 0.58).toFloat(),
-            totalShots = root.optInt("totalShots", 0),
-            forehandCount = root.optInt("forehandCount", 0),
-            backhandCount = root.optInt("backhandCount", 0),
-            maxSwingSpeedKmh = root.optDouble("maxSwingSpeedKmh", 0.0).toFloat(),
-            avgSwingSpeedKmh = root.optDouble("avgSwingSpeedKmh", 0.0).toFloat(),
-            avgHeartRateBpm = root.optInt("avgHeartRateBpm", 0),
-            breakCount = root.optInt("breakCount", 0),
-            totalBreakSeconds = root.optLong("totalBreakSeconds", 0L),
-            activePlaySeconds = root.optLong("activePlaySeconds", 0L)
-        )
 
         val shotsArray = root.optJSONArray("shots")
         val shots = mutableListOf<MobileShotEntity>()
@@ -59,16 +52,126 @@ object SessionPayloadParser {
                 )
             }
         }
-        return session to shots
+
+        val hrArray = root.optJSONArray("heartRateSamples")
+        val hrSamples = mutableListOf<MobileHeartRateSampleEntity>()
+        if (hrArray != null) {
+            for (i in 0 until hrArray.length()) {
+                val obj = hrArray.getJSONObject(i)
+                val bpm = obj.optInt("bpm", 0)
+                if (bpm > 0) {
+                    hrSamples.add(
+                        MobileHeartRateSampleEntity(
+                            sessionId = 0L,
+                            elapsedSessionMs = obj.optLong("elapsedSessionMs", 0L),
+                            bpm = bpm
+                        )
+                    )
+                }
+            }
+        }
+
+        val hrRecovery = if (root.has("hrRecoveryBpm") && !root.isNull("hrRecoveryBpm")) {
+            root.optInt("hrRecoveryBpm")
+        } else {
+            null
+        }
+
+        val session = MobileSessionEntity(
+            watchSessionId = root.getLong("watchSessionId"),
+            startedAtEpochMs = root.getLong("startedAtEpochMs"),
+            endedAtEpochMs = root.optLong("endedAtEpochMs", System.currentTimeMillis()),
+            durationSeconds = root.optLong("durationSeconds", 0L),
+            racketHand = root.optString("racketHand", "RIGHT"),
+            crownOrientation = root.optString("crownOrientation", "CROWN_RIGHT"),
+            sweetSpotRadiusMeters = root.optDouble("sweetSpotRadiusMeters", 0.58).toFloat(),
+            totalShots = root.optInt("totalShots", shots.size),
+            forehandCount = root.optInt("forehandCount", 0),
+            backhandCount = root.optInt("backhandCount", 0),
+            maxSwingSpeedKmh = root.optDouble("maxSwingSpeedKmh", 0.0).toFloat(),
+            avgSwingSpeedKmh = root.optDouble("avgSwingSpeedKmh", 0.0).toFloat(),
+            avgHeartRateBpm = root.optInt("avgHeartRateBpm", 0),
+            maxHeartRateBpm = root.optInt("maxHeartRateBpm", hrSamples.maxOfOrNull { it.bpm } ?: 0),
+            hrRecoveryBpm = hrRecovery,
+            caloriesKcal = root.optInt("caloriesKcal", 0),
+            breakCount = root.optInt("breakCount", 0),
+            totalBreakSeconds = root.optLong("totalBreakSeconds", 0L),
+            activePlaySeconds = root.optLong("activePlaySeconds", 0L)
+        )
+
+        return ParsedSessionPayload(session, shots, hrSamples)
+    }
+
+    fun toJsonObject(
+        session: MobileSessionEntity,
+        shots: List<MobileShotEntity>,
+        hrSamples: List<MobileHeartRateSampleEntity>
+    ): JSONObject {
+        val shotsArray = JSONArray()
+        for (shot in shots) {
+            shotsArray.put(
+                JSONObject().apply {
+                    put("shotIndex", shot.shotIndex)
+                    put("timestampNs", shot.timestampNs)
+                    put("elapsedSessionMs", shot.elapsedSessionMs)
+                    put("shotType", shot.shotType)
+                    put("shotHeight", shot.shotHeight)
+                    put("shotCategory", shot.shotCategory)
+                    put("swingSpeedKmh", shot.swingSpeedKmh.toDouble())
+                    put("estimatedShuttleSpeedKmh", shot.estimatedShuttleSpeedKmh.toDouble())
+                    put("wristSpeedMs", shot.wristSpeedMs.toDouble())
+                    put("peakAngularVelocityRadPerSec", shot.peakAngularVelocityRadPerSec.toDouble())
+                    put("peakAccelG", shot.peakAccelG.toDouble())
+                    put("measurementQuality", shot.measurementQuality.toDouble())
+                    put("wasSensorClipped", shot.wasSensorClipped)
+                }
+            )
+        }
+
+        val hrArray = JSONArray()
+        for (sample in hrSamples) {
+            hrArray.put(
+                JSONObject().apply {
+                    put("elapsedSessionMs", sample.elapsedSessionMs)
+                    put("bpm", sample.bpm)
+                }
+            )
+        }
+
+        return JSONObject().apply {
+            put("watchSessionId", session.watchSessionId)
+            put("startedAtEpochMs", session.startedAtEpochMs)
+            put("endedAtEpochMs", session.endedAtEpochMs)
+            put("durationSeconds", session.durationSeconds)
+            put("racketHand", session.racketHand)
+            put("crownOrientation", session.crownOrientation)
+            put("sweetSpotRadiusMeters", session.sweetSpotRadiusMeters.toDouble())
+            put("totalShots", session.totalShots)
+            put("forehandCount", session.forehandCount)
+            put("backhandCount", session.backhandCount)
+            put("maxSwingSpeedKmh", session.maxSwingSpeedKmh.toDouble())
+            put("avgSwingSpeedKmh", session.avgSwingSpeedKmh.toDouble())
+            put("avgHeartRateBpm", session.avgHeartRateBpm)
+            put("maxHeartRateBpm", session.maxHeartRateBpm)
+            if (session.hrRecoveryBpm != null) {
+                put("hrRecoveryBpm", session.hrRecoveryBpm)
+            }
+            put("caloriesKcal", session.caloriesKcal)
+            put("breakCount", session.breakCount)
+            put("totalBreakSeconds", session.totalBreakSeconds)
+            put("activePlaySeconds", session.activePlaySeconds)
+            put("shots", shotsArray)
+            put("heartRateSamples", hrArray)
+        }
     }
 
     /**
-     * Generates a realistic sample match so the user can explore all charts and shot breakdowns
-     * on the phone immediately before pairing their first live session.
+     * Generates a realistic sample match (including 2 water breaks, HR curve, HR recovery & calories)
+     * so the user can explore all charts and shot breakdowns immediately.
      */
-    fun createDemoSession(): Pair<MobileSessionEntity, List<MobileShotEntity>> {
+    fun createDemoSession(): ParsedSessionPayload {
         val now = System.currentTimeMillis()
-        val durationSec = 2460L // 41 min
+        val durationSec = 460L // ~7m 40s condensed match demo with 2 water breaks
         val startedAt = now - durationSec * 1000L
 
         val total = 48
@@ -80,8 +183,7 @@ object SessionPayloadParser {
                 idx % 5 == 0 -> "UNDERHAND"
                 else -> "DRIVE"
             }
-            // Slight realistic fatigue drop in 2nd half (~6%)
-            val fatigueFactor = 1.0f - (progress * 0.09f)
+            val fatigueFactor = 1.0f - (progress * 0.08f)
             val baseSpeed = when {
                 isForehand && height == "OVERHEAD" -> 136f + (sin(idx * 1.3) * 14.0).toFloat()
                 isForehand -> 112f + (sin(idx * 0.9) * 10.0).toFloat()
@@ -100,12 +202,12 @@ object SessionPayloadParser {
                 else -> "DRIVE"
             }
 
-            // Cluster demo shots into realistic rallies with 2 bench/water breaks (between sets)
+            // Cluster demo shots into 8 rallies with 2 water breaks (120s after rally 3, 135s after rally 6)
             val rallyIndex = (idx - 1) / 6
             val shotInRally = (idx - 1) % 6
             val waterBreakOffsetMs = when {
-                rallyIndex >= 6 -> 255_000L // 2 water breaks (120s + 135s)
-                rallyIndex >= 3 -> 120_000L // 1st water break (120s)
+                rallyIndex >= 6 -> 255_000L
+                rallyIndex >= 3 -> 120_000L
                 else -> 0L
             }
             val demoElapsedMs = rallyIndex * 22_000L + shotInRally * 1_800L + waterBreakOffsetMs
@@ -128,10 +230,39 @@ object SessionPayloadParser {
             )
         }
 
+        val rallySummary = RallyAnalyzer.analyze(
+            elapsedShotTimestampsMs = shots.map { it.elapsedSessionMs },
+            totalSessionDurationMs = durationSec * 1000L
+        )
+
+        // Generate realistic HR curve every 10s with clear drops during the 2 water breaks
+        val hrSamples = (0L..durationSec step 10L).map { sec ->
+            val ms = sec * 1000L
+            val inBreak = rallySummary.breaks.firstOrNull { ms in it.startElapsedMs..it.endElapsedMs }
+            val bpm = if (inBreak != null) {
+                val breakProgress = ((ms - inBreak.startElapsedMs).toFloat() / 60_000f).coerceIn(0f, 1.4f)
+                (172f - 28f * breakProgress).toInt().coerceIn(124, 174)
+            } else {
+                (154f + 16f * sin(sec * 0.08).toFloat() + (sec.toFloat() / durationSec) * 10f)
+                    .toInt().coerceIn(132, 179)
+            }
+            MobileHeartRateSampleEntity(
+                sessionId = 0L,
+                elapsedSessionMs = ms,
+                bpm = bpm
+            )
+        }
+
+        val hrSummary = HeartRateAnalyzer.analyze(
+            samples = hrSamples.map { HeartRatePoint(it.elapsedSessionMs, it.bpm) },
+            breaks = rallySummary.breaks
+        )
+
         val fhCount = shots.count { it.shotType == "FOREHAND" }
         val bhCount = shots.size - fhCount
         val maxSpeed = shots.maxOf { it.swingSpeedKmh }
         val avgSpeed = shots.map { it.swingSpeedKmh }.average().toFloat()
+        val breakSec = rallySummary.totalBreakSeconds.toLong()
 
         val session = MobileSessionEntity(
             watchSessionId = -now,
@@ -146,11 +277,14 @@ object SessionPayloadParser {
             backhandCount = bhCount,
             maxSwingSpeedKmh = maxSpeed,
             avgSwingSpeedKmh = avgSpeed,
-            avgHeartRateBpm = 149,
-            breakCount = 2,
-            totalBreakSeconds = 255L,
-            activePlaySeconds = durationSec - 255L
+            avgHeartRateBpm = hrSummary.avgBpm,
+            maxHeartRateBpm = hrSummary.maxBpm,
+            hrRecoveryBpm = hrSummary.hrRecoveryBpm,
+            caloriesKcal = 185,
+            breakCount = rallySummary.breakCount,
+            totalBreakSeconds = breakSec,
+            activePlaySeconds = (durationSec - breakSec).coerceAtLeast(0L)
         )
-        return session to shots
+        return ParsedSessionPayload(session, shots, hrSamples)
     }
 }

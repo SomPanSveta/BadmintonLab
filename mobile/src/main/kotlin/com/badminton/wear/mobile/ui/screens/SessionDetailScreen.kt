@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,11 +49,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.badminton.wear.dsp.HeartRateAnalyzer
+import com.badminton.wear.dsp.HeartRatePoint
 import com.badminton.wear.dsp.RallyAnalyzer
+import com.badminton.wear.mobile.data.db.MobileHeartRateSampleEntity
 import com.badminton.wear.mobile.data.db.MobileSessionDao
 import com.badminton.wear.mobile.data.db.MobileSessionEntity
 import com.badminton.wear.mobile.data.db.MobileShotEntity
+import com.badminton.wear.mobile.ui.components.HeartRateChart
 import com.badminton.wear.mobile.ui.components.ShotSpeedChart
+import com.badminton.wear.mobile.ui.share.MatchCardGenerator
 import com.badminton.wear.mobile.ui.theme.MobileColors
 import java.io.File
 import java.text.SimpleDateFormat
@@ -78,6 +84,7 @@ fun SessionDetailScreen(
     val context = LocalContext.current
     val session by dao.observeSessionById(sessionId).collectAsStateWithLifecycle(initialValue = null)
     val shots by dao.observeShotsForSession(sessionId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val hrSamples by dao.observeHeartRateSamplesForSession(sessionId).collectAsStateWithLifecycle(initialValue = emptyList())
     var selectedFilter by remember { mutableStateOf(ShotFilter.ALL) }
 
     val filteredShots = remember(shots, selectedFilter) {
@@ -115,6 +122,15 @@ fun SessionDetailScreen(
                 },
                 actions = {
                     val current = session
+                    if (current != null) {
+                        IconButton(onClick = { MatchCardGenerator.shareMatchCard(context, current, shots) }) {
+                            Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = "Zdieľať kartu zápasu (PNG)",
+                                tint = MobileColors.ElectricCyan
+                            )
+                        }
+                    }
                     if (current != null && shots.isNotEmpty()) {
                         IconButton(onClick = { shareShotsCsv(context, current, shots) }) {
                             Icon(
@@ -182,6 +198,15 @@ fun SessionDetailScreen(
                         avgSpeedKmh = currentSession.avgSwingSpeedKmh
                     )
                 }
+            }
+
+            // 4b. Heart Rate Curve, HR Recovery during water breaks & Calories
+            item {
+                HeartRateAndCaloriesCard(
+                    session = currentSession,
+                    shots = shots,
+                    hrSamples = hrSamples
+                )
             }
 
             // 5. Raw IMU CSV Export Card (if received from Pixel Watch 3 via ChannelClient)
@@ -484,6 +509,62 @@ private fun RallyAnalyticsCard(
             Text("Drop: $dropCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
             Text("Net: $netCount", color = MobileColors.TextSecondary, fontSize = 11.sp)
         }
+    }
+}
+
+@Composable
+private fun HeartRateAndCaloriesCard(
+    session: MobileSessionEntity,
+    shots: List<MobileShotEntity>,
+    hrSamples: List<MobileHeartRateSampleEntity>
+) {
+    val rallySummary = remember(shots, session.durationSeconds) {
+        RallyAnalyzer.analyze(
+            elapsedShotTimestampsMs = shots.map { it.elapsedSessionMs },
+            totalSessionDurationMs = session.durationSeconds * 1000L
+        )
+    }
+    val hrSummary = remember(hrSamples, rallySummary.breaks) {
+        HeartRateAnalyzer.analyze(
+            samples = hrSamples.map { HeartRatePoint(it.elapsedSessionMs, it.bpm) },
+            breaks = rallySummary.breaks
+        )
+    }
+    val resolvedMaxBpm = maxOf(session.maxHeartRateBpm, hrSummary.maxBpm, session.avgHeartRateBpm)
+    val resolvedRecovery = session.hrRecoveryBpm ?: hrSummary.hrRecoveryBpm
+
+    SectionCard(title = "TEP, HR RECOVERY & KALÓRIE") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricBox(
+                "Avg tep",
+                if (session.avgHeartRateBpm > 0) "${session.avgHeartRateBpm}" else "--",
+                MobileColors.HeartRed
+            )
+            MetricBox(
+                "Max tep",
+                if (resolvedMaxBpm > 0) "$resolvedMaxBpm" else "--",
+                MobileColors.HeartRed
+            )
+            MetricBox(
+                "HR Rec.",
+                resolvedRecovery?.let { "-$it/m" } ?: "--",
+                MobileColors.ElectricCyan
+            )
+            MetricBox(
+                "Kalórie",
+                if (session.caloriesKcal > 0) "${session.caloriesKcal}" else "--",
+                MobileColors.WarmAmber
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        HeartRateChart(
+            samples = hrSamples,
+            breaks = rallySummary.breaks,
+            totalDurationMs = session.durationSeconds * 1000L
+        )
     }
 }
 

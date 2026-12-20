@@ -42,8 +42,8 @@ class WatchSyncManager(
                     val json = DataMapItem.fromDataItem(item).dataMap
                         .getString(PhoneDataLayerListenerService.KEY_SESSION_JSON)
                         ?: continue
-                    val (session, shots) = SessionPayloadParser.parse(json)
-                    dao.upsertSessionWithShots(session, shots)
+                    val parsed = SessionPayloadParser.parse(json)
+                    dao.upsertSessionWithShots(parsed.session, parsed.shots, parsed.heartRateSamples)
                     syncedCount++
                 }
             } finally {
