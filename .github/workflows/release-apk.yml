@@ -59,7 +59,9 @@ jobs:
         run: ./gradlew :core-dsp:test --console=plain
 
       - name: Assemble Release APKs & Google Play AABs
-        run: ./gradlew :mobile:assembleRelease :mobile:bundleRelease :app:assembleRelease :app:bundleRelease --console=plain
+        run: |
+          ./gradlew :app:assembleRelease :app:bundleRelease --console=plain --stacktrace
+          ./gradlew :mobile:assembleRelease :mobile:bundleRelease --console=plain --stacktrace
 
       - name: Sign & package phone and Wear OS artifacts
         id: package
