@@ -232,8 +232,10 @@ fun SessionDetailScreen(
             // 6. Calibration metadata
             item {
                 SectionCard(title = "KALIBRÁCIA HODINIEK") {
+                    val handSk = if (currentSession.racketHand == "LEFT") "Ľavá" else "Pravá"
+                    val crownSk = if (currentSession.crownOrientation == "CROWN_LEFT") "Vľavo" else "Vpravo"
                     Text(
-                        text = "Ruka: ${currentSession.racketHand}  •  Korunka: ${currentSession.crownOrientation}  •  Polomer r = ${String.format(Locale.US, "%.2f m", currentSession.sweetSpotRadiusMeters)}",
+                        text = "Ruka: $handSk  •  Korunka: $crownSk  •  Polomer r = ${String.format(Locale.US, "%.2f m", currentSession.sweetSpotRadiusMeters)}",
                         color = MobileColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -539,7 +541,7 @@ private fun HeartRateAndCaloriesCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             MetricBox(
-                "Avg tep",
+                "Priem. tep",
                 if (session.avgHeartRateBpm > 0) "${session.avgHeartRateBpm}" else "--",
                 MobileColors.HeartRed
             )

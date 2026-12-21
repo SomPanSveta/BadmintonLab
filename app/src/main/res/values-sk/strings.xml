@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BadmintonLab</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Prístup k senzorom a zdraviu</string>
+    <string name="perm_desc">Potrebné pre 200 Hz meranie úderov, živý tep a upozornenia počas zápasu.</string>
+    <string name="perm_grant_btn">Povoliť prístup</string>
+
+    <!-- Onboarding / Settings -->
+    <string name="header_title">BADMINTONLAB</string>
+    <string name="start_match">Spustiť zápas</string>
+    <string name="last_match_summary">Posledný zápas</string>
+    <string name="section_calibration">KALIBRÁCIA</string>
+    <string name="hand_right">PRAVÁ</string>
+    <string name="hand_left">ĽAVÁ</string>
+    <string name="racket_hand_fmt">Ruka s raketou: %1$s</string>
+    <string name="racket_hand_hint">Noste hodinky na dominantnej ruke</string>
+    <string name="crown_right">Korunka: VPRAVO</string>
+    <string name="crown_left">Korunka: VĽAVO</string>
+    <string name="crown_elbow_ok">K lakťu (Odporúčané)</string>
+    <string name="crown_hand_warn">K dlani (Riziko stlačenia)</string>
+    <string name="crown_tip_title">Tip: Korunka k lakťu</string>
+    <string name="crown_tip_body">Zabraňuje nechcenému stlačeniu korunky pri ohybe zápästia (Wear OS 7 ukončí AOD). Na kurte používaj zámok.</string>
+    <string name="sweet_spot_radius">Polomer sweet-spotu (r)</string>
+    <string name="shuttle_feather">PEROVÝ</string>
+    <string name="shuttle_nylon">PLASTOVÝ</string>
+    <string name="shuttle_fmt">Košík: %1$s</string>
+    <string name="shuttle_hint">Upravuje odhad rýchlosti košíka</string>
+    <string name="string_tension">Napnutie výpletu</string>
+    <string name="section_debug">DIAGNOSTIKA &amp; SENZORY</string>
+    <string name="raw_csv_title">Raw IMU CSV záznam</string>
+    <string name="raw_csv_hint">Pre kalibráciu a analýzu</string>
+    <string name="sensor_probe_title">Info o senzoroch</string>
+    <string name="sensor_probe_hint">minDelay, rozsah, FIFO pamäť</string>
+
+    <!-- Active Workout -->
+    <string name="break_paused">PRESTÁVKA (PAUZA)</string>
+    <string name="break_water">PRESTÁVKA / VODA</string>
+    <string name="play_and_breaks_fmt">Hra %1$s • Prestávky %2$d×</string>
+    <string name="est_shuttle_fmt">odhad košíka %1$.0f km/h%2$s</string>
+    <string name="badge_strap"> • REMIENOK!</string>
+    <string name="badge_recon"> • REKON</string>
+    <string name="status_paused">PAUZA</string>
+    <string name="status_ready_cal">PRIPRAVENÝ • KAL</string>
+    <string name="status_ready">PRIPRAVENÝ</string>
+    <string name="metric_shots">ÚDERY</string>
+    <string name="metric_fh">FH</string>
+    <string name="metric_bh">BH</string>
+    <string name="ambient_locked">ZAMKNUTÉ</string>
+    <string name="ambient_active">AKTÍVNE</string>
+    <string name="unlocking">ODOMYKÁM...</string>
+    <string name="hold_to_unlock">DRŽ 2s PRE ODOMKNUTIE</string>
+
+    <!-- Session Summary -->
+    <string name="summary_title">SÚHRN ZÁPASU</string>
+    <string name="summary_loading">Načítavam zápas...</string>
+    <string name="summary_overview">PREHĽAD ZÁPASU</string>
+    <string name="summary_shots_fmt">%1$d úderov</string>
+    <string name="summary_hr_avg_fmt">♥ %1$d priem.</string>
+    <string name="summary_play_breaks_fmt">Hra %1$s • Prestávky %2$d× (%3$s)</string>
+    <string name="summary_fh_bh">FOREHAND / BACKHAND</string>
+    <string name="summary_swing_speed">RÝCHLOSŤ ŠVIHU</string>
+    <string name="summary_max">MAX</string>
+    <string name="summary_avg">PRIEMER</string>
+    <string name="summary_est_shuttle_fmt">Odhad max košíka: %.0f km/h</string>
+    <string name="summary_fatigue">INDIKÁTOR ÚNAVY</string>
+    <string name="summary_fatigue_need_shots">Potrebné aspoň 4 údery</string>
+    <string name="fatigue_strong">Silný záver</string>
+    <string name="fatigue_drop">Pokles (únava)</string>
+    <string name="fatigue_steady">Stabilné tempo</string>
+    <string name="summary_halves_fmt">1. polčas %1$.0f → 2. polčas %2$.0f km/h</string>
+    <string name="sync_to_phone">Odoslať do mobilu</string>
+    <string name="syncing">Odosielam...</string>
+    <string name="sync_queued">Zaradené pre mobil</string>
+    <string name="sync_failed">Synchronizácia zlyhala</string>
+    <string name="export_csv">Export Raw IMU CSV</string>
+    <string name="export_sending">Odosielam CSV do mobilu...</string>
+    <string name="export_sent_fmt">Odoslané do %1$s</string>
+    <string name="export_no_phone">Mobil nie je pripojený (použi ADB)</string>
+    <string name="export_failed_fmt">Export zlyhal: %1$s</string>
+    <string name="btn_done">Hotovo</string>
+
+    <!-- Sensor Info -->
+    <string name="sensor_info_title">DIAGNOSTIKA SENZOROV</string>
+    <string name="sensor_unavailable">Nedostupné v zariadení</string>
+
+    <!-- Foreground Notification -->
+    <string name="notif_channel_name">Meranie bedmintonu</string>
+    <string name="notif_channel_desc">Udržiava 200 Hz meranie úderov aktívne aj v úspornom režime</string>
+    <string name="notif_title">BadmintonLab – Zápas aktívny</string>
+    <string name="notif_text">Prebieha 200 Hz meranie úderov</string>
+</resources>

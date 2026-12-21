@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.badminton.wear.BadmintonApp
+import com.badminton.wear.R
 import com.badminton.wear.data.db.HeartRateSampleEntity
 import com.badminton.wear.data.db.ShotEventEntity
 import com.badminton.wear.data.db.WorkoutSessionEntity
@@ -662,8 +663,8 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
         )
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("Badminton Session Active")
-            .setContentText("200 Hz IMU shot tracking running")
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text))
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
@@ -675,10 +676,10 @@ class BadmintonTrackingService : LifecycleService(), SensorEventListener {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            "Badminton Workout Tracking",
+            getString(R.string.notif_channel_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps high-frequency IMU tracking active in Ambient mode"
+            description = getString(R.string.notif_channel_desc)
         }
         manager.createNotificationChannel(channel)
     }

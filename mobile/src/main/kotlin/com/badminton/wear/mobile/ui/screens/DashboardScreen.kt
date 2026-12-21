@@ -133,7 +133,7 @@ fun DashboardScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Badminton Companion",
+                            text = "BadmintonLab",
                             fontWeight = FontWeight.Bold,
                             fontSize = 19.sp
                         )
@@ -411,7 +411,7 @@ private fun SessionListCard(
                         fontSize = 15.sp
                     )
                     Text(
-                        text = "${formatDuration(session.durationSeconds)} • ${session.racketHand} • r=${String.format(Locale.US, "%.2fm", session.sweetSpotRadiusMeters)}",
+                        text = "${formatDuration(session.durationSeconds)} • ${if (session.racketHand == "LEFT") "Ľavá" else "Pravá"} ruka • r=${String.format(Locale.US, "%.2fm", session.sweetSpotRadiusMeters)}",
                         color = MobileColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -456,7 +456,7 @@ private fun SessionListCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = String.format(Locale.US, "Max %.0f / Avg %.0f km/h", session.maxSwingSpeedKmh, session.avgSwingSpeedKmh),
+                        text = String.format(Locale.US, "Max %.0f / Priem. %.0f km/h", session.maxSwingSpeedKmh, session.avgSwingSpeedKmh),
                         color = MobileColors.TextPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold

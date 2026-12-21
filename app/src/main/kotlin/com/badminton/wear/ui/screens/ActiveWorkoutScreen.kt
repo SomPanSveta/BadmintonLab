@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +45,7 @@ import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.Text
+import com.badminton.wear.R
 import com.badminton.wear.dsp.ShotType
 import com.badminton.wear.service.ActiveWorkoutState
 import com.badminton.wear.ui.theme.BadmintonColors
@@ -111,7 +113,7 @@ fun ActiveWorkoutScreen(
                 val lastShot = state.lastShot
                 if (state.isOnBreak) {
                     Text(
-                        text = if (state.isPaused) "PRESTÁVKA (PAUZA)" else "PRESTÁVKA / VODA",
+                        text = stringResource(if (state.isPaused) R.string.break_paused else R.string.break_water),
                         color = if (isAmbient) BadmintonColors.AmbientText else BadmintonColors.WarmAmber,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -126,7 +128,7 @@ fun ActiveWorkoutScreen(
                     if (!isAmbient) {
                         val playSec = (state.elapsedSeconds - state.totalBreakSeconds).coerceAtLeast(0L)
                         Text(
-                            text = "Hra ${formatElapsedTime(playSec)} • Prestávky ${state.breakCount}×",
+                            text = stringResource(R.string.play_and_breaks_fmt, formatElapsedTime(playSec), state.breakCount),
                             color = BadmintonColors.TextSecondary,
                             fontSize = 10.sp,
                             maxLines = 1,
@@ -157,14 +159,13 @@ fun ActiveWorkoutScreen(
                     )
                     if (!isAmbient) {
                         val badgeSuffix = when {
-                            lastShot.measurementQuality < 0.6f -> " • STRAP!"
-                            lastShot.wasSensorClipped -> " • RECON"
+                            lastShot.measurementQuality < 0.6f -> stringResource(R.string.badge_strap)
+                            lastShot.wasSensorClipped -> stringResource(R.string.badge_recon)
                             else -> ""
                         }
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "est. shuttle %.0f km/h%s",
+                            text = stringResource(
+                                R.string.est_shuttle_fmt,
                                 lastShot.estimatedShuttleSpeedKmh,
                                 badgeSuffix
                             ),
@@ -178,9 +179,9 @@ fun ActiveWorkoutScreen(
                 } else {
                     Text(
                         text = when {
-                            state.isPaused -> "PAUSED"
-                            state.isGyroCalibrated -> "READY • CAL"
-                            else -> "READY"
+                            state.isPaused -> stringResource(R.string.status_paused)
+                            state.isGyroCalibrated -> stringResource(R.string.status_ready_cal)
+                            else -> stringResource(R.string.status_ready)
                         },
                         color = accentColor,
                         fontSize = 15.sp,
@@ -208,15 +209,15 @@ fun ActiveWorkoutScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MetricBadge(label = "SHOTS", value = "${state.totalShots}", valueColor = primaryText)
-                MetricBadge(label = "FH", value = "${state.forehandCount}", valueColor = accentColor)
-                MetricBadge(label = "BH", value = "${state.backhandCount}", valueColor = backhandColor)
+                MetricBadge(label = stringResource(R.string.metric_shots), value = "${state.totalShots}", valueColor = primaryText)
+                MetricBadge(label = stringResource(R.string.metric_fh), value = "${state.forehandCount}", valueColor = accentColor)
+                MetricBadge(label = stringResource(R.string.metric_bh), value = "${state.backhandCount}", valueColor = backhandColor)
             }
 
             // Bottom controls (hidden in 1 Hz Ambient mode to preserve LTPO OLED & battery)
             if (isAmbient) {
                 Text(
-                    text = if (isTouchLocked) "LOCKED" else "ACTIVE",
+                    text = stringResource(if (isTouchLocked) R.string.ambient_locked else R.string.ambient_active),
                     color = BadmintonColors.AmbientText,
                     fontSize = 10.sp,
                     modifier = Modifier.padding(bottom = 4.dp)
@@ -357,7 +358,7 @@ private fun HoldToUnlockButton(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = if (progress > 0f) "UNLOCKING..." else "HOLD 2s TO UNLOCK",
+                text = stringResource(if (progress > 0f) R.string.unlocking else R.string.hold_to_unlock),
                 color = BadmintonColors.TextPrimary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

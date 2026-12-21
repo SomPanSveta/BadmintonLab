@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.Text
+import com.badminton.wear.R
 import com.badminton.wear.ui.theme.BadmintonColors
 
 fun requiredRuntimePermissions(): Array<String> = buildList {
@@ -69,14 +71,14 @@ fun PermissionGate(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Sensors & Health Access",
+                text = stringResource(R.string.perm_title),
                 color = BadmintonColors.NeonLime,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Needed for 200 Hz IMU shot tracking, live HR, and workout alerts.",
+                text = stringResource(R.string.perm_desc),
                 color = BadmintonColors.TextSecondary,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center
@@ -85,7 +87,7 @@ fun PermissionGate(
             Chip(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { launcher.launch(requiredRuntimePermissions()) },
-                label = { Text("Grant Permissions", fontSize = 13.sp) },
+                label = { Text(stringResource(R.string.perm_grant_btn), fontSize = 13.sp) },
                 colors = ChipDefaults.primaryChipColors()
             )
         }

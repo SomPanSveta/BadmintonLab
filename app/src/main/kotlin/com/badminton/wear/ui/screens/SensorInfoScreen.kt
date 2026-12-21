@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +25,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import com.badminton.wear.R
 import com.badminton.wear.service.ImuSensorProbe
 import com.badminton.wear.ui.theme.BadmintonColors
 import java.util.Locale
@@ -52,7 +54,7 @@ fun SensorInfoScreen() {
             item {
                 ListHeader {
                     Text(
-                        text = "IMU SENSOR PROBE",
+                        text = stringResource(R.string.sensor_info_title),
                         color = BadmintonColors.ElectricCyan,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -76,7 +78,7 @@ fun SensorInfoScreen() {
                     )
                     if (!info.available) {
                         Text(
-                            text = "Not available on device",
+                            text = stringResource(R.string.sensor_unavailable),
                             color = BadmintonColors.TextSecondary,
                             fontSize = 10.sp
                         )

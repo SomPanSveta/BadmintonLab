@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import androidx.wear.compose.material.Switch
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import androidx.wear.compose.material.ToggleChip
+import com.badminton.wear.R
 import com.badminton.wear.data.preferences.UserSettings
 import com.badminton.wear.data.preferences.UserSettingsRepository
 import com.badminton.wear.dsp.CoordinateNormalizer
@@ -80,7 +82,7 @@ fun OnboardingSettingsScreen(
             item {
                 ListHeader {
                     Text(
-                        text = "BADMINTON TRACKER",
+                        text = stringResource(R.string.header_title),
                         color = BadmintonColors.NeonLime,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -90,6 +92,9 @@ fun OnboardingSettingsScreen(
 
             // Primary Start Match CTA
             item {
+                val handLabel = stringResource(
+                    if (settings.racketHand == RacketHand.RIGHT) R.string.hand_right else R.string.hand_left
+                )
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -98,21 +103,21 @@ fun OnboardingSettingsScreen(
                     },
                     label = {
                         Text(
-                            text = "Start Match",
+                            text = stringResource(R.string.start_match),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
                     },
                     secondaryLabel = {
                         Text(
-                            text = "${settings.racketHand.name} • r=${String.format(Locale.US, "%.2fm", settings.sweetSpotRadiusMeters)}",
+                            text = "$handLabel • r=${String.format(Locale.US, "%.2fm", settings.sweetSpotRadiusMeters)}",
                             fontSize = 10.sp
                         )
                     },
                     icon = {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Start"
+                            contentDescription = stringResource(R.string.start_match)
                         )
                     },
                     colors = ChipDefaults.primaryChipColors()
@@ -125,7 +130,7 @@ fun OnboardingSettingsScreen(
                     Chip(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onOpenLastSummary(lastSessionId) },
-                        label = { Text("Last Match Summary", fontSize = 13.sp) },
+                        label = { Text(stringResource(R.string.last_match_summary), fontSize = 13.sp) },
                         colors = ChipDefaults.secondaryChipColors()
                     )
                 }
@@ -133,12 +138,15 @@ fun OnboardingSettingsScreen(
 
             item {
                 ListHeader {
-                    Text("CALIBRATION", fontSize = 11.sp, color = BadmintonColors.TextSecondary)
+                    Text(stringResource(R.string.section_calibration), fontSize = 11.sp, color = BadmintonColors.TextSecondary)
                 }
             }
 
             // Racket Hand selector (wear on dominant hand)
             item {
+                val handLabel = stringResource(
+                    if (settings.racketHand == RacketHand.RIGHT) R.string.hand_right else R.string.hand_left
+                )
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -149,19 +157,17 @@ fun OnboardingSettingsScreen(
                         }
                         scope.launch { settingsRepository.setRacketHand(next, autoSelectRecommendedCrown = true) }
                     },
-                    label = { Text("Racket Hand: ${settings.racketHand.name}", fontSize = 13.sp) },
-                    secondaryLabel = { Text("Wear watch on dominant wrist", fontSize = 10.sp) },
+                    label = { Text(stringResource(R.string.racket_hand_fmt, handLabel), fontSize = 13.sp) },
+                    secondaryLabel = { Text(stringResource(R.string.racket_hand_hint), fontSize = 10.sp) },
                     colors = ChipDefaults.secondaryChipColors()
                 )
             }
 
             // Crown Orientation selector
             item {
-                val crownLabel = if (settings.crownOrientation == CrownOrientation.CROWN_RIGHT) {
-                    "Crown: RIGHT"
-                } else {
-                    "Crown: LEFT"
-                }
+                val crownLabel = stringResource(
+                    if (settings.crownOrientation == CrownOrientation.CROWN_RIGHT) R.string.crown_right else R.string.crown_left
+                )
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -175,7 +181,7 @@ fun OnboardingSettingsScreen(
                     label = { Text(crownLabel, fontSize = 13.sp) },
                     secondaryLabel = {
                         Text(
-                            text = if (isElbowRecommended) "Faces elbow (Recommended)" else "Faces hand (Risk of crown press)",
+                            text = stringResource(if (isElbowRecommended) R.string.crown_elbow_ok else R.string.crown_hand_warn),
                             color = if (isElbowRecommended) BadmintonColors.NeonLime else BadmintonColors.WarmAmber,
                             fontSize = 10.sp
                         )
@@ -194,14 +200,14 @@ fun OnboardingSettingsScreen(
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = "Tip: Crown Toward Elbow",
+                        text = stringResource(R.string.crown_tip_title),
                         color = BadmintonColors.WarmAmber,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Prevents wrist extension from pressing the crown (exits AOD in Wear OS 7). Use Touch Lock on court.",
+                        text = stringResource(R.string.crown_tip_body),
                         color = BadmintonColors.TextSecondary,
                         fontSize = 10.sp
                     )
@@ -219,7 +225,7 @@ fun OnboardingSettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Sweet-Spot Radius (r)",
+                        text = stringResource(R.string.sweet_spot_radius),
                         color = BadmintonColors.TextSecondary,
                         fontSize = 10.sp
                     )
@@ -264,6 +270,9 @@ fun OnboardingSettingsScreen(
 
             // Shuttle Type selector (FEATHER vs NYLON)
             item {
+                val shuttleLabel = stringResource(
+                    if (settings.shuttleType == ShuttleType.FEATHER) R.string.shuttle_feather else R.string.shuttle_nylon
+                )
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -274,8 +283,8 @@ fun OnboardingSettingsScreen(
                         }
                         scope.launch { settingsRepository.setShuttleType(next) }
                     },
-                    label = { Text("Shuttle: ${settings.shuttleType.name}", fontSize = 13.sp) },
-                    secondaryLabel = { Text("Adjusts shuttle speed estimate", fontSize = 10.sp) },
+                    label = { Text(stringResource(R.string.shuttle_fmt, shuttleLabel), fontSize = 13.sp) },
+                    secondaryLabel = { Text(stringResource(R.string.shuttle_hint), fontSize = 10.sp) },
                     colors = ChipDefaults.secondaryChipColors()
                 )
             }
@@ -291,7 +300,7 @@ fun OnboardingSettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "String Tension",
+                        text = stringResource(R.string.string_tension),
                         color = BadmintonColors.TextSecondary,
                         fontSize = 10.sp
                     )
@@ -336,7 +345,7 @@ fun OnboardingSettingsScreen(
 
             item {
                 ListHeader {
-                    Text("DEBUG & HARDWARE", fontSize = 11.sp, color = BadmintonColors.TextSecondary)
+                    Text(stringResource(R.string.section_debug), fontSize = 11.sp, color = BadmintonColors.TextSecondary)
                 }
             }
 
@@ -348,8 +357,8 @@ fun OnboardingSettingsScreen(
                     onCheckedChange = { enabled ->
                         scope.launch { settingsRepository.setDebugCsvEnabled(enabled) }
                     },
-                    label = { Text("Raw IMU CSV Log", fontSize = 13.sp) },
-                    secondaryLabel = { Text("For calibration & LiteRT", fontSize = 10.sp) },
+                    label = { Text(stringResource(R.string.raw_csv_title), fontSize = 13.sp) },
+                    secondaryLabel = { Text(stringResource(R.string.raw_csv_hint), fontSize = 10.sp) },
                     toggleControl = {
                         Switch(checked = settings.debugCsvEnabled, onCheckedChange = null)
                     }
@@ -361,8 +370,8 @@ fun OnboardingSettingsScreen(
                 Chip(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenSensorInfo,
-                    label = { Text("Sensor Info Probe", fontSize = 13.sp) },
-                    secondaryLabel = { Text("minDelay, Range, FIFO depth", fontSize = 10.sp) },
+                    label = { Text(stringResource(R.string.sensor_probe_title), fontSize = 13.sp) },
+                    secondaryLabel = { Text(stringResource(R.string.sensor_probe_hint), fontSize = 10.sp) },
                     colors = ChipDefaults.secondaryChipColors()
                 )
             }

@@ -19,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,6 +34,7 @@ import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import com.badminton.wear.R
 import com.badminton.wear.data.db.SessionDao
 import com.badminton.wear.data.db.ShotEventEntity
 import com.badminton.wear.data.db.WorkoutSessionEntity
@@ -74,6 +77,7 @@ fun SessionSummaryScreen(
     var shots by remember { mutableStateOf<List<ShotEventEntity>>(emptyList()) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
 
+    val context = LocalContext.current
     val listState = rememberScalingLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -99,7 +103,7 @@ fun SessionSummaryScreen(
             item {
                 ListHeader {
                     Text(
-                        text = "MATCH SUMMARY",
+                        text = stringResource(R.string.summary_title),
                         color = BadmintonColors.NeonLime,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -110,7 +114,7 @@ fun SessionSummaryScreen(
             if (currentSession == null) {
                 item {
                     Text(
-                        text = "Loading session...",
+                        text = stringResource(R.string.summary_loading),
                         color = BadmintonColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -118,16 +122,16 @@ fun SessionSummaryScreen(
             } else {
                 // Total Shots + Duration + Avg HR
                 item {
-                    SummaryCard(title = "SESSION OVERVIEW") {
+                    SummaryCard(title = stringResource(R.string.summary_overview)) {
                         Text(
-                            text = "${currentSession.totalShots} Shots",
+                            text = stringResource(R.string.summary_shots_fmt, currentSession.totalShots),
                             color = BadmintonColors.TextPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Black
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         val hrText = if (currentSession.avgHeartRateBpm > 0) {
-                            "♥ ${currentSession.avgHeartRateBpm} avg"
+                            stringResource(R.string.summary_hr_avg_fmt, currentSession.avgHeartRateBpm)
                         } else {
                             "♥ --"
                         }
@@ -140,7 +144,12 @@ fun SessionSummaryScreen(
                             val playSec = currentSession.activePlaySeconds.takeIf { it > 0L }
                                 ?: (currentSession.durationSeconds - currentSession.totalBreakSeconds).coerceAtLeast(0L)
                             Text(
-                                text = "Hra ${formatElapsedTime(playSec)} • Prestávky ${currentSession.breakCount}× (${formatElapsedTime(currentSession.totalBreakSeconds)})",
+                                text = stringResource(
+                                    R.string.summary_play_breaks_fmt,
+                                    formatElapsedTime(playSec),
+                                    currentSession.breakCount,
+                                    formatElapsedTime(currentSession.totalBreakSeconds)
+                                ),
                                 color = BadmintonColors.WarmAmber,
                                 fontSize = 10.sp
                             )
@@ -153,7 +162,7 @@ fun SessionSummaryScreen(
                     val total = currentSession.totalShots.coerceAtLeast(1)
                     val fhPct = (currentSession.forehandCount * 100f / total)
                     val bhPct = (currentSession.backhandCount * 100f / total)
-                    SummaryCard(title = "FOREHAND / BACKHAND") {
+                    SummaryCard(title = stringResource(R.string.summary_fh_bh)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -176,13 +185,13 @@ fun SessionSummaryScreen(
 
                 // Max & Avg Swing Speed
                 item {
-                    SummaryCard(title = "SWING SPEED") {
+                    SummaryCard(title = stringResource(R.string.summary_swing_speed)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("MAX", color = BadmintonColors.TextSecondary, fontSize = 9.sp)
+                                Text(stringResource(R.string.summary_max), color = BadmintonColors.TextSecondary, fontSize = 9.sp)
                                 Text(
                                     text = String.format(Locale.US, "%.0f km/h", currentSession.maxSwingSpeedKmh),
                                     color = BadmintonColors.NeonLime,
@@ -191,7 +200,7 @@ fun SessionSummaryScreen(
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("AVG", color = BadmintonColors.TextSecondary, fontSize = 9.sp)
+                                Text(stringResource(R.string.summary_avg), color = BadmintonColors.TextSecondary, fontSize = 9.sp)
                                 Text(
                                     text = String.format(Locale.US, "%.0f km/h", currentSession.avgSwingSpeedKmh),
                                     color = BadmintonColors.TextPrimary,
@@ -202,12 +211,10 @@ fun SessionSummaryScreen(
                         }
                         if (currentSession.maxSwingSpeedKmh > 0f) {
                             Spacer(modifier = Modifier.height(2.dp))
+                            val maxShuttle = shots.maxOfOrNull { it.estimatedShuttleSpeedKmh }
+                                ?: (currentSession.maxSwingSpeedKmh * 1.65f)
                             Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "Est. max shuttle: %.0f km/h",
-                                    currentSession.maxSwingSpeedKmh * 1.65f
-                                ),
+                                text = stringResource(R.string.summary_est_shuttle_fmt, maxShuttle),
                                 color = BadmintonColors.TextSecondary,
                                 fontSize = 10.sp
                             )
@@ -217,10 +224,10 @@ fun SessionSummaryScreen(
 
                 // Fatigue Indicator (1st half vs 2nd half avg swing speed)
                 item {
-                    SummaryCard(title = "FATIGUE INDICATOR") {
+                    SummaryCard(title = stringResource(R.string.summary_fatigue)) {
                         if (fatigue == null) {
                             Text(
-                                text = "Need ≥ 4 shots to compare halves",
+                                text = stringResource(R.string.summary_fatigue_need_shots),
                                 color = BadmintonColors.TextSecondary,
                                 fontSize = 10.sp
                             )
@@ -230,11 +237,16 @@ fun SessionSummaryScreen(
                                 fatigue.deltaPercent >= 2f -> BadmintonColors.NeonLime
                                 else -> BadmintonColors.ElectricCyan
                             }
+                            val localizedFatigueLabel = when {
+                                fatigue.deltaPercent >= 2f -> stringResource(R.string.fatigue_strong)
+                                fatigue.deltaPercent <= -7f -> stringResource(R.string.fatigue_drop)
+                                else -> stringResource(R.string.fatigue_steady)
+                            }
                             Text(
                                 text = String.format(
                                     Locale.US,
                                     "%s (%+.1f%%)",
-                                    fatigue.label,
+                                    localizedFatigueLabel,
                                     fatigue.deltaPercent
                                 ),
                                 color = badgeColor,
@@ -242,9 +254,8 @@ fun SessionSummaryScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "1st half %.0f → 2nd half %.0f km/h",
+                                text = stringResource(
+                                    R.string.summary_halves_fmt,
                                     fatigue.firstHalfAvgKmh,
                                     fatigue.secondHalfAvgKmh
                                 ),
@@ -262,13 +273,13 @@ fun SessionSummaryScreen(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             scope.launch {
-                                syncStatus = "Syncing..."
+                                syncStatus = context.getString(R.string.syncing)
                                 val hrSamples = sessionDao.getHeartRateSamplesForSession(currentSession.id)
                                 val ok = exporter.syncSessionToPhone(currentSession, shots, hrSamples)
-                                syncStatus = if (ok) "Queued for phone" else "Sync failed"
+                                syncStatus = context.getString(if (ok) R.string.sync_queued else R.string.sync_failed)
                             }
                         },
-                        label = { Text("Sync to Phone", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.sync_to_phone), fontSize = 12.sp) },
                         secondaryLabel = syncStatus?.let { msg -> { Text(msg, fontSize = 9.sp) } },
                         colors = ChipDefaults.secondaryChipColors()
                     )
@@ -282,18 +293,18 @@ fun SessionSummaryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 scope.launch {
-                                    exportStatus = "Sending CSV to phone..."
+                                    exportStatus = context.getString(R.string.export_sending)
                                     exportStatus = when (val res = exporter.exportCsvToPairedPhone(File(csvPath))) {
                                         is DataLayerExporter.ExportResult.SentToPhone ->
-                                            "Sent to ${res.nodeDisplayName}"
+                                            context.getString(R.string.export_sent_fmt, res.nodeDisplayName)
                                         is DataLayerExporter.ExportResult.NoPhoneConnected ->
-                                            "No phone linked (use Wireless ADB pull; path in logcat)"
+                                            context.getString(R.string.export_no_phone)
                                         is DataLayerExporter.ExportResult.Failed ->
-                                            "Export failed: ${res.reason}"
+                                            context.getString(R.string.export_failed_fmt, res.reason)
                                     }
                                 }
                             },
-                            label = { Text("Export Raw IMU CSV", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.export_csv), fontSize = 12.sp) },
                             secondaryLabel = exportStatus?.let { msg -> { Text(msg, fontSize = 9.sp) } },
                             colors = ChipDefaults.secondaryChipColors()
                         )
@@ -306,7 +317,7 @@ fun SessionSummaryScreen(
                         onClick = onDone,
                         label = {
                             Text(
-                                text = "Done",
+                                text = stringResource(R.string.btn_done),
                                 modifier = Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center,
                                 fontWeight = FontWeight.Bold

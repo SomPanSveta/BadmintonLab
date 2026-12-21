@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BadmintonLab</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Sensors &amp; Health Access</string>
+    <string name="perm_desc">Needed for 200 Hz IMU shot tracking, live HR, and workout alerts.</string>
+    <string name="perm_grant_btn">Grant Permissions</string>
+
+    <!-- Onboarding / Settings -->
+    <string name="header_title">BADMINTONLAB</string>
+    <string name="start_match">Start Match</string>
+    <string name="last_match_summary">Last Match Summary</string>
+    <string name="section_calibration">CALIBRATION</string>
+    <string name="hand_right">RIGHT</string>
+    <string name="hand_left">LEFT</string>
+    <string name="racket_hand_fmt">Racket Hand: %1$s</string>
+    <string name="racket_hand_hint">Wear watch on dominant wrist</string>
+    <string name="crown_right">Crown: RIGHT</string>
+    <string name="crown_left">Crown: LEFT</string>
+    <string name="crown_elbow_ok">Faces elbow (Recommended)</string>
+    <string name="crown_hand_warn">Faces hand (Risk of crown press)</string>
+    <string name="crown_tip_title">Tip: Crown Toward Elbow</string>
+    <string name="crown_tip_body">Prevents wrist extension from pressing the crown (exits AOD in Wear OS 7). Use Touch Lock on court.</string>
+    <string name="sweet_spot_radius">Sweet-Spot Radius (r)</string>
+    <string name="shuttle_feather">FEATHER</string>
+    <string name="shuttle_nylon">NYLON</string>
+    <string name="shuttle_fmt">Shuttle: %1$s</string>
+    <string name="shuttle_hint">Adjusts shuttle speed estimate</string>
+    <string name="string_tension">String Tension</string>
+    <string name="section_debug">DEBUG &amp; HARDWARE</string>
+    <string name="raw_csv_title">Raw IMU CSV Log</string>
+    <string name="raw_csv_hint">For calibration &amp; LiteRT</string>
+    <string name="sensor_probe_title">Sensor Info Probe</string>
+    <string name="sensor_probe_hint">minDelay, Range, FIFO depth</string>
+
+    <!-- Active Workout -->
+    <string name="break_paused">BREAK (PAUSED)</string>
+    <string name="break_water">BREAK / WATER</string>
+    <string name="play_and_breaks_fmt">Play %1$s • Breaks %2$d×</string>
+    <string name="est_shuttle_fmt">est. shuttle %1$.0f km/h%2$s</string>
+    <string name="badge_strap"> • STRAP!</string>
+    <string name="badge_recon"> • RECON</string>
+    <string name="status_paused">PAUSED</string>
+    <string name="status_ready_cal">READY • CAL</string>
+    <string name="status_ready">READY</string>
+    <string name="metric_shots">SHOTS</string>
+    <string name="metric_fh">FH</string>
+    <string name="metric_bh">BH</string>
+    <string name="ambient_locked">LOCKED</string>
+    <string name="ambient_active">ACTIVE</string>
+    <string name="unlocking">UNLOCKING...</string>
+    <string name="hold_to_unlock">HOLD 2s TO UNLOCK</string>
+
+    <!-- Session Summary -->
+    <string name="summary_title">MATCH SUMMARY</string>
+    <string name="summary_loading">Loading session...</string>
+    <string name="summary_overview">SESSION OVERVIEW</string>
+    <string name="summary_shots_fmt">%1$d Shots</string>
+    <string name="summary_hr_avg_fmt">♥ %1$d avg</string>
+    <string name="summary_play_breaks_fmt">Play %1$s • Breaks %2$d× (%3$s)</string>
+    <string name="summary_fh_bh">FOREHAND / BACKHAND</string>
+    <string name="summary_swing_speed">SWING SPEED</string>
+    <string name="summary_max">MAX</string>
+    <string name="summary_avg">AVG</string>
+    <string name="summary_est_shuttle_fmt">Est. max shuttle: %.0f km/h</string>
+    <string name="summary_fatigue">FATIGUE INDICATOR</string>
+    <string name="summary_fatigue_need_shots">Need ≥ 4 shots to compare halves</string>
+    <string name="fatigue_strong">Strong Finish</string>
+    <string name="fatigue_drop">Fatigue Drop</string>
+    <string name="fatigue_steady">Steady Pace</string>
+    <string name="summary_halves_fmt">1st half %1$.0f → 2nd half %2$.0f km/h</string>
+    <string name="sync_to_phone">Sync to Phone</string>
+    <string name="syncing">Syncing...</string>
+    <string name="sync_queued">Queued for phone</string>
+    <string name="sync_failed">Sync failed</string>
+    <string name="export_csv">Export Raw IMU CSV</string>
+    <string name="export_sending">Sending CSV to phone...</string>
+    <string name="export_sent_fmt">Sent to %1$s</string>
+    <string name="export_no_phone">No phone linked (use Wireless ADB pull)</string>
+    <string name="export_failed_fmt">Export failed: %1$s</string>
+    <string name="btn_done">Done</string>
+
+    <!-- Sensor Info -->
+    <string name="sensor_info_title">IMU SENSOR PROBE</string>
+    <string name="sensor_unavailable">Not available on device</string>
+
+    <!-- Foreground Notification -->
+    <string name="notif_channel_name">Badminton Workout Tracking</string>
+    <string name="notif_channel_desc">Keeps high-frequency IMU tracking active in Ambient mode</string>
+    <string name="notif_title">Badminton Session Active</string>
+    <string name="notif_text">200 Hz IMU shot tracking running</string>
+</resources>

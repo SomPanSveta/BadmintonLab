@@ -5,6 +5,13 @@ All notable changes to **BadmintonLab** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-21
+
+### Added
+- **Full Slovak Localization (`values-sk/strings.xml` + `values/strings.xml`):**
+  - Localized the entire Wear OS app (`:app`): permissions, calibration & settings, crown elbow tip, active workout & break screen, 2-second hold unlock, post-match summary, fatigue labels, sync/export statuses, sensor hardware probe, and foreground workout notification.
+  - Polished remaining Slovak labels across the Android phone companion app (`:mobile`).
+
 ## [0.4.0] - 2026-12-20
 
 ### Added
